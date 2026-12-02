@@ -38,10 +38,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   GraphData _graphData = const GraphData(nodes: [], edges: []);
   late String _selectedFolder;
   late String _scope;
+  late bool _allowRandomScope;
   List<String> _featuredIds = const [];
   late List<String> _bottomBarItems;
   late bool _showQuickAdd;
   int _currentIndex = 0;
+  int _randomSeed = 1;
   bool _showStarPlanet = false;
   bool _syncing = false;
   String? _lastSync;
@@ -57,6 +59,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _selectedFolder = widget.storage.selectedFolder;
     _scope = widget.storage.scope;
+    _allowRandomScope = widget.storage.allowRandomScope;
+    if (!_allowRandomScope && _scope == 'random') {
+      // 设置里关掉了随机档，残留的 random 状态回落成全库，避免无路可退。
+      _scope = 'all';
+      widget.storage.setScope('all');
+    }
+    _randomSeed = DateTime.now().millisecondsSinceEpoch % 1000000 + 1;
     _featuredIds = widget.storage.featuredIds;
     _bottomBarItems = widget.storage.bottomBarItems;
     _showQuickAdd = widget.storage.showQuickAddButton;
@@ -136,8 +145,27 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return picked.isEmpty ? _allNotes : picked;
   }
 
+  /// 顶栏副标题里"当前在看什么"的文字：精选 / 全部 / 随机 / 某个目录。
+  String get _scopeLabel => switch (_scope) {
+        'featured' => '精选',
+        'random' => '随机',
+        _ => _selectedFolder == '全部' ? '全部' : _selectedFolder,
+      };
+
+  /// 全库洗牌：种子固定在 `_randomSeed`，所以一次停留内顺序是稳定的，
+  /// 翻到第 N 张再切走切回来还是原来那张；重新切进随机档才会再洗一次。
+  List<NoteCard> _shuffled(List<NoteCard> source) {
+    final list = List<NoteCard>.from(source);
+    if (list.length > 1) list.shuffle(math.Random(_randomSeed));
+    return list;
+  }
+
   List<NoteCard> get _deckCards {
-    final base = _scope == 'featured' ? _featuredNotes : _allNotes;
+    final base = switch (_scope) {
+      'featured' => _featuredNotes,
+      'random' => _shuffled(_allNotes),
+      _ => _allNotes,
+    };
     if (_selectedFolder == '全部') {
       return base;
     }
@@ -145,9 +173,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return filtered.isNotEmpty ? filtered : base;
   }
 
-  /// 左上角「精选 / 全部」切换（网页版顶部那颗 scope 按钮的同款行为）。
+  /// 左上角标签循环：精选 → 全部 → 随机（随机档可在设置里关掉，关掉就是精选 ⇄ 全部）。
   void _toggleScope() {
-    final next = _scope == 'featured' ? 'all' : 'featured';
+    final order = _allowRandomScope
+        ? const <String>['featured', 'all', 'random']
+        : const <String>['featured', 'all'];
+    final current = order.indexOf(_scope);
+    final next = order[(current + 1) % order.length];
+    if (next == 'random') {
+      // 每次切进随机档都重洗一次，否则「随机」看起来毫无变化。
+      _randomSeed = DateTime.now().millisecondsSinceEpoch % 1000000 + 1;
+    }
     final count = next == 'featured' ? _featuredNotes.length : _allNotes.length;
     HapticFeedback.selectionClick();
     widget.storage.setScope(next);
@@ -158,13 +194,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _currentIndex = 0;
       _showStarPlanet = false;
     });
+    final message = switch (next) {
+      'featured' => '已切到精选：$count 篇',
+      'random' => '已切到随机：$count 篇，顺序已打乱',
+      _ => '已切到全部：$count 篇',
+    };
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(
-            next == 'featured' ? '已切到精选：$count 篇' : '已切到全部：$count 篇',
-          ),
+          content: Text(message),
           duration: const Duration(milliseconds: 1200),
         ),
       );
@@ -478,6 +517,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
+  /// 底部「首页」：不管翻到第几百张、也不管是不是停在 3D 星图，一键回到第一张卡片。
+  void _goHome() {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _showStarPlanet = false;
+      _currentIndex = 0;
+    });
+  }
+
   void _jumpRandomNote() {
     final deck = _deckCards;
     if (deck.isEmpty) return;
@@ -556,6 +604,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             setState(() {
               _bottomBarItems = widget.storage.bottomBarItems;
               _showQuickAdd = widget.storage.showQuickAddButton;
+              _allowRandomScope = widget.storage.allowRandomScope;
+              if (!_allowRandomScope && _scope == 'random') {
+                _scope = 'all';
+                widget.storage.setScope('all');
+                _currentIndex = 0;
+              }
             });
           },
         ),
@@ -565,6 +619,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     setState(() {
       _bottomBarItems = widget.storage.bottomBarItems;
       _showQuickAdd = widget.storage.showQuickAddButton;
+      _allowRandomScope = widget.storage.allowRandomScope;
+      if (!_allowRandomScope && _scope == 'random') {
+        _scope = 'all';
+        widget.storage.setScope('all');
+        _currentIndex = 0;
+      }
     });
   }
 
@@ -582,18 +642,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           children: [
             Column(
               children: [
-                // Top segmented progress bar
-                if (!_showStarPlanet && deck.isNotEmpty)
-                  _SegmentedProgressBar(
-                    total: deck.length,
-                    current: safeIdx,
-                    theme: theme,
-                  ),
                 // Top title & action bar
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 6, 8, 4),
                   child: Row(
                     children: [
+                      // 3D 星图是全屏换页，左上角必须有明确的返回箭头，
+                      // 只靠右上角那颗图标会让第一次进来的人以为退不出去。
+                      if (_showStarPlanet) ...[
+                        _TopIconButton(
+                          key: const Key('star-back'),
+                          onPressed: () =>
+                              setState(() => _showStarPlanet = false),
+                          tooltip: '返回卡片',
+                          icon: Icons.arrow_back_rounded,
+                          color: theme.ink,
+                        ),
+                        const SizedBox(width: 2),
+                      ],
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -617,7 +683,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                   _ScopeChip(
                                     key: const Key('scope-toggle'),
                                     theme: theme,
-                                    featured: _scope == 'featured',
+                                    scope: _scope,
                                     onTap: _toggleScope,
                                   ),
                                 ],
@@ -628,9 +694,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                   ? '共 ${_graphData.nodes.length} 颗星 · 拖拽旋转 / 双指缩放'
                                   : deck.isEmpty
                                       ? '离线就绪'
-                                      : _scope == 'featured'
-                                          ? '精选 · ${safeIdx + 1} / ${deck.length}'
-                                          : '${_selectedFolder == "全部" ? "全部" : _selectedFolder} · ${safeIdx + 1} / ${deck.length}',
+                                      : '$_scopeLabel · ${safeIdx + 1} / ${deck.length}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -707,6 +771,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 showQuickAdd: _showQuickAdd,
                 onAction: (actionId) async {
                   switch (actionId) {
+                    case 'home':
+                      _goHome();
+                      break;
                     case 'search':
                       _openSearch();
                       break;
@@ -734,45 +801,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 }
 
-class _SegmentedProgressBar extends StatelessWidget {
-  final int total;
-  final int current;
-  final AppThemeSpec theme;
-
-  const _SegmentedProgressBar({
-    required this.total,
-    required this.current,
-    required this.theme,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final segments = math.min(total, 24);
-    final activeSeg = total <= 1
-        ? 0
-        : ((current / (total - 1)) * (segments - 1)).round();
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
-      child: Row(
-        children: List.generate(segments, (i) {
-          final filled = i <= activeSeg;
-          return Expanded(
-            child: Container(
-              height: 3,
-              margin: EdgeInsets.only(right: i == segments - 1 ? 0 : 3),
-              decoration: BoxDecoration(
-                color: filled ? theme.accent : alphaColor(theme.muted, 0.22),
-                borderRadius: BorderRadius.circular(99),
-              ),
-            ),
-          );
-        }),
-      ),
-    );
-  }
-}
-
 class _BottomPillBar extends StatelessWidget {
   final AppThemeSpec theme;
   final List<String> items;
@@ -794,6 +822,14 @@ class _BottomPillBar extends StatelessWidget {
 
   Widget _buildItem(String id) {
     switch (id) {
+      case 'home':
+        return _PillAction(
+          icon: Icons.home_rounded,
+          label: '首页',
+          active: false,
+          theme: theme,
+          onTap: () => onAction(id),
+        );
       case 'search':
         return _PillAction(
           icon: Icons.search_rounded,
@@ -898,27 +934,35 @@ class _BottomPillBar extends StatelessWidget {
   }
 }
 
-/// 左上角「精选 / 全部」范围切换（复刻网页版顶部那颗 scope 按钮）。
+/// 左上角范围切换标签：精选 → 全部 → 随机（随机档可在设置里关掉）。
 class _ScopeChip extends StatelessWidget {
   final AppThemeSpec theme;
-  final bool featured;
+  final String scope;
   final VoidCallback onTap;
 
   const _ScopeChip({
     super.key,
     required this.theme,
-    required this.featured,
+    required this.scope,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final label = featured ? '精选' : '全部';
-    final color = featured ? theme.accent : theme.muted;
+    final featured = scope == 'featured';
+    final random = scope == 'random';
+    final label = featured ? '精选' : (random ? '随机' : '全部');
+    final color = featured || random ? theme.accent : theme.muted;
+    final icon = random ? Icons.shuffle_rounded : Icons.swap_horiz_rounded;
+    final tooltip = switch (scope) {
+      'featured' => '当前只看精选池，点击切到全部笔记',
+      'random' => '当前是全库随机顺序，点击切回精选池',
+      _ => '当前看全部笔记，点击切到随机顺序',
+    };
     return Tooltip(
-      message: featured ? '当前只看精选池，点击切到全部笔记' : '当前看全部笔记，点击切到精选池',
+      message: tooltip,
       child: Material(
-        color: featured
+        color: featured || random
             ? alphaColor(theme.accent, theme.isDark ? 0.18 : 0.12)
             : theme.surfaceSub,
         borderRadius: BorderRadius.circular(999),
@@ -939,7 +983,7 @@ class _ScopeChip extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 2),
-                Icon(Icons.swap_horiz_rounded, size: 13, color: color),
+                Icon(icon, size: 13, color: color),
               ],
             ),
           ),
@@ -956,6 +1000,7 @@ class _TopIconButton extends StatelessWidget {
   final Color color;
 
   const _TopIconButton({
+    super.key,
     required this.onPressed,
     required this.tooltip,
     required this.icon,

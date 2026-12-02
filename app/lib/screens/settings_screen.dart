@@ -44,6 +44,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late double _fontSize;
   late List<String> _bottomBarItems;
   late bool _showQuickAdd;
+  late bool _allowRandomScope;
   bool _obscureToken = true;
   bool _testing = false;
   bool _syncing = false;
@@ -53,6 +54,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String? _updateStatus;
 
   static const Map<String, ({String label, IconData icon})> _actionMetas = {
+    'home': (label: '首页', icon: Icons.home_outlined),
     'search': (label: '搜索', icon: Icons.search_rounded),
     'folders': (label: '目录', icon: Icons.folder_outlined),
     'graph': (label: '3D 星图', icon: Icons.auto_awesome_outlined),
@@ -71,6 +73,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _fontSize = widget.currentFontSize;
     _bottomBarItems = List<String>.from(widget.storage.bottomBarItems);
     _showQuickAdd = widget.storage.showQuickAddButton;
+    _allowRandomScope = widget.storage.allowRandomScope;
   }
 
   @override
@@ -575,6 +578,50 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   }).toList(),
                 ),
               ],
+            ],
+          ),
+          const SizedBox(height: 16),
+          _SectionCard(
+            theme: theme,
+            title: '左上角范围切换',
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '循环里包含「随机」',
+                          style: TextStyle(color: theme.ink, fontSize: 13.5),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '打开：点左上角标签按 精选 → 全部 → 随机 轮换，随机档会把全库顺序打乱；'
+                          '关闭：只在 精选 ⇄ 全部 之间切。',
+                          style: TextStyle(
+                            color: alphaColor(theme.muted, 0.9),
+                            fontSize: 11.5,
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Switch(
+                    value: _allowRandomScope,
+                    activeThumbColor: theme.accent,
+                    onChanged: (v) async {
+                      setState(() => _allowRandomScope = v);
+                      await widget.storage.setAllowRandomScope(v);
+                      if (!v && widget.storage.scope == 'random') {
+                        await widget.storage.setScope('all');
+                      }
+                      widget.onPreferencesChanged?.call();
+                    },
+                  ),
+                ],
+              ),
             ],
           ),
           const SizedBox(height: 16),

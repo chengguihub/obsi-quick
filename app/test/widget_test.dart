@@ -166,28 +166,118 @@ void main() {
     expect(find.text('暂无可阅读的笔记卡片'), findsOneWidget);
     expect(find.text('搜索'), findsOneWidget);
     expect(find.text('目录'), findsOneWidget);
+    // v1.3.3：底部栏默认带「首页」，滑远了一键回到第一张。
+    expect(find.text('首页'), findsOneWidget);
     // 同步按钮已移到右上角：底部栏不再有「同步」文字，顶栏出现云同步图标。
     expect(find.text('同步'), findsNothing);
     expect(find.byIcon(Icons.cloud_off_outlined), findsOneWidget);
-    // 左上角恢复「精选 / 全部」范围切换，默认全部。
+    // 左上角范围切换默认全部。
     expect(find.byKey(const Key('scope-toggle')), findsOneWidget);
     expect(find.text('全部'), findsOneWidget);
   });
 
-  testWidgets('scope chip toggles between 精选 and 全部', (tester) async {
+  testWidgets('scope chip cycles 精选 → 全部 → 随机', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final storage = await StorageService.create();
     await tester.pumpWidget(ObsiQuickApp(storage: storage));
     await tester.pump();
 
+    // 初始 = 全部，点一下进精选
     await tester.tap(find.byKey(const Key('scope-toggle')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1500));
     await tester.pumpAndSettle();
-
     expect(find.text('精选'), findsOneWidget);
-    expect(find.text('全部'), findsNothing);
     expect(storage.scope, 'featured');
+
+    // 再点进随机
+    await tester.tap(find.byKey(const Key('scope-toggle')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.pumpAndSettle();
+    expect(find.text('随机'), findsOneWidget);
+    expect(storage.scope, 'random');
+
+    // 第三下回到精选（循环闭合）
+    await tester.tap(find.byKey(const Key('scope-toggle')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.pumpAndSettle();
+    expect(storage.scope, 'featured');
+  });
+
+  testWidgets('random scope keeps card order stable while staying in it',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = await StorageService.create();
+    final notes = List<NoteCard>.generate(
+      20,
+      (i) => _makeNote('n$i.md', '笔记$i', 'Notes', '正文内容 $i'),
+    );
+    await storage.saveCachedNotes(notes);
+    await storage.setScope('random');
+
+    await tester.pumpWidget(ObsiQuickApp(storage: storage));
+    await tester.pump();
+
+    // 随机档下标在副标题里，顺序一旦定下就不该因为重建而跳变。
+    expect(find.textContaining('随机 · 1 / 20'), findsOneWidget);
+    expect(storage.scope, 'random');
+  });
+
+  testWidgets('star map has an explicit back button at top-left',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = await StorageService.create();
+    await storage.saveCachedNotes([
+      _makeNote('a.md', '第一原则', 'Notes', '关联 [[示例笔记]]'),
+      _makeNote('b.md', '示例笔记', 'Quotes', '基础内容'),
+    ]);
+
+    await tester.pumpWidget(ObsiQuickApp(storage: storage));
+    await tester.pump();
+
+    expect(find.byKey(const Key('star-back')), findsNothing);
+    await tester.tap(find.byIcon(Icons.public_rounded));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.text('3D 星图'), findsOneWidget);
+    expect(find.byKey(const Key('star-back')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('star-back')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byKey(const Key('star-back')), findsNothing);
+  });
+
+  testWidgets('bottom bar 首页 jumps back to the first card', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = await StorageService.create();
+    await storage.saveCachedNotes([
+      _makeNote('a.md', '第一篇', 'Notes', '第一篇正文'),
+      _makeNote('b.md', '第二篇', 'Notes', '第二篇正文'),
+    ]);
+
+    await tester.pumpWidget(ObsiQuickApp(storage: storage));
+    await tester.pump();
+    expect(find.text('第一篇'), findsOneWidget);
+
+    // 用搜索跳到第二篇
+    await tester.tap(find.text('搜索'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '第二篇');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('第二篇').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('2 / 2'), findsOneWidget);
+
+    // 点底部「首页」回到第一张
+    await tester.tap(find.text('首页'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.textContaining('1 / 2'), findsOneWidget);
+    expect(find.text('第一篇'), findsOneWidget);
   });
 
   test('scope defaults to all and featured ids persist', () async {
@@ -195,20 +285,27 @@ void main() {
     final storage = await StorageService.create();
     expect(storage.scope, 'all');
     expect(storage.featuredIds, isEmpty);
+    expect(storage.allowRandomScope, isTrue);
 
     await storage.setScope('featured');
     await storage.setFeaturedIds(['a.md', 'b.md']);
     expect(storage.scope, 'featured');
     expect(storage.featuredIds, ['a.md', 'b.md']);
 
+    await storage.setScope('random');
+    expect(storage.scope, 'random');
+
     await storage.setScope('bogus');
     expect(storage.scope, 'all');
+
+    await storage.setAllowRandomScope(false);
+    expect(storage.allowRandomScope, isFalse);
   });
 
   test('StorageService persists customizable bottom bar and inbox folder', () async {
     SharedPreferences.setMockInitialValues({});
     final storage = await StorageService.create();
-    expect(storage.bottomBarItems, ['search', 'folders']);
+    expect(storage.bottomBarItems, ['home', 'search', 'folders']);
     expect(storage.inboxFolder, 'Inbox');
     expect(storage.showQuickAddButton, isTrue);
 
@@ -221,7 +318,7 @@ void main() {
     expect(storage.showQuickAddButton, isFalse);
   });
 
-  test('legacy bottom bar with sync migrates to top-bar-only sync', () async {
+  test('legacy bottom bar migrates sync away and pins 首页 once', () async {
     SharedPreferences.setMockInitialValues({
       'obsi_quick_bottom_bar_items': <String>[
         'search',
@@ -230,15 +327,20 @@ void main() {
       ],
     });
     final storage = await StorageService.create();
-    expect(storage.bottomBarItems, ['search', 'folders']);
+    // 老配置没有「首页」→ 升级后补到最前面；'sync' 已被移除。
+    expect(storage.bottomBarItems, ['home', 'search', 'folders']);
     expect(StorageService.allBottomBarActionIds.contains('sync'), isFalse);
+
+    // 补过一次之后，用户自己删掉「首页」不会被反复加回来。
+    await storage.setBottomBarItems(['search']);
+    expect(storage.bottomBarItems, ['search']);
 
     // 只剩 sync 一项的旧配置会回落到默认项，避免出现空底栏。
     SharedPreferences.setMockInitialValues({
       'obsi_quick_bottom_bar_items': <String>['sync'],
     });
     final onlySync = await StorageService.create();
-    expect(onlySync.bottomBarItems, ['search', 'folders']);
+    expect(onlySync.bottomBarItems, ['home', 'search', 'folders']);
   });
 
   test('isNewerVersion compares semantic version tags accurately', () {
