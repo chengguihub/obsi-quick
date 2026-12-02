@@ -336,9 +336,13 @@ class WebDavSource implements NoteSource {
     }
 
     final results = <_DavEntry>[];
-    final basePath = Uri.parse(baseUrl).path;
-    final normalizedBase =
-        basePath.endsWith('/') ? basePath : '$basePath/';
+    final currentDir = relDir.replaceAll(RegExp(r'^/+|/+$'), '');
+    // 用 pathSegments 比较（它一定是已解码的），避免中文 / 空格路径在
+    // 不同服务器的编码风格下对不上。
+    final baseSegments = Uri.parse(baseUrl)
+        .pathSegments
+        .where((seg) => seg.isNotEmpty)
+        .toList();
 
     XmlDocument doc;
     try {
@@ -355,17 +359,32 @@ class WebDavSource implements NoteSource {
       final href = hrefEl.innerText.trim();
       if (href.isEmpty) continue;
 
-      final uriPath = Uri.parse(href).path;
-      var rel = uriPath;
-      if (rel.startsWith(normalizedBase)) {
-        rel = rel.substring(normalizedBase.length);
-      } else if (rel == basePath) {
+      List<String> hrefSegments;
+      try {
+        hrefSegments = Uri.parse(href)
+            .pathSegments
+            .where((seg) => seg.isNotEmpty)
+            .toList();
+      } catch (_) {
         continue;
       }
-      rel = rel.replaceAll(RegExp(r'^/+|/+$'), '');
-      final decodedRel = Uri.decodeFull(rel);
-      // PROPFIND 的第一条通常是目录自身，跳过。
-      if (decodedRel.isEmpty) continue;
+      // PROPFIND 的第一条是目录自身，段数相等时直接跳过。
+      if (hrefSegments.length <= baseSegments.length) continue;
+      var prefixOk = true;
+      for (var i = 0; i < baseSegments.length; i++) {
+        if (hrefSegments[i] != baseSegments[i]) {
+          prefixOk = false;
+          break;
+        }
+      }
+      if (!prefixOk) continue;
+
+      final relativePath =
+          hrefSegments.sublist(baseSegments.length).join('/');
+      if (relativePath.isEmpty) continue;
+      // 每次 PROPFIND 都会把「被请求的目录自身」放在第一条，
+      // 不跳过的话会把它当成子目录反复递归进去。
+      if (relativePath == currentDir) continue;
 
       final resourceType = _descendant(response, 'resourcetype');
       final isDir = resourceType != null &&
@@ -385,7 +404,7 @@ class WebDavSource implements NoteSource {
       }
 
       results.add(_DavEntry(
-        path: decodedRel,
+        path: relativePath,
         isDir: isDir,
         etag: etag,
         lastModified: lastModified,
