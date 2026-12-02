@@ -1,0 +1,125 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:obsidian_star/main.dart';
+import 'package:obsidian_star/models/note.dart';
+import 'package:obsidian_star/services/storage_service.dart';
+import 'package:obsidian_star/theme/app_themes.dart';
+import 'package:obsidian_star/widgets/star_planet_view.dart';
+
+NoteCard _makeNote(String id, String title, String folder, String body) {
+  return NoteCard(
+    id: id,
+    path: id,
+    title: title,
+    folder: folder,
+    status: '笔记',
+    permanent: '否',
+    source: '',
+    updated: '2026-12-02 10:00',
+    updatedShort: '12-02',
+    etag: 'etag-$title',
+    excerpt: body,
+    body: body,
+    raw: body,
+    meta: const {},
+  );
+}
+
+void main() {
+  test('extractWikilinks parses standard, alias, heading, and folder links', () {
+    const sample = '''
+正文引用 [[第一原则]]、[[表达技巧|好比喻]]、[[深度工作#心流]]、[[0_收件箱/灵感记录]]。
+忽略图片嵌入 ![[cover.png]] 和重复 [[第一原则]]。
+''';
+    final links = extractWikilinks(sample);
+    expect(links, ['第一原则', '表达技巧', '深度工作', '灵感记录']);
+  });
+
+  test('preprocessMarkdownForDisplay converts wikilinks outside code blocks', () {
+    const sample = '参考 [[我的原则|原则]]，代码 `[[保持原样]]`。';
+    final out = preprocessMarkdownForDisplay(sample);
+    expect(out, contains('[原则](wikilink://'));
+    expect(out, contains('`[[保持原样]]`'));
+  });
+
+  test('AppThemes defines 7 distinct themes and folder colors', () {
+    expect(AppThemes.all.length, 7);
+    final ids = AppThemes.all.map((t) => t.id).toSet();
+    expect(ids.length, 7);
+    expect(AppThemes.byId('obsidian-own').isDark, isTrue);
+    expect(AppThemes.byId('xuanzhi').isDark, isFalse);
+    expect(AppThemes.folderColor('1_我的观点与原则'), isNotNull);
+  });
+
+  test('StarSphereMath builds valid 3D sphere layout and perspective projection', () {
+    final n1 = _makeNote('a.md', '第一原则', '1_我的观点与原则', '关联 [[好比喻]]');
+    final n2 = _makeNote('b.md', '好比喻', '2_现成话与好比喻', '基础内容');
+    final graph = GraphData.fromNotes([n1, n2]);
+
+    expect(graph.nodes.length, 2);
+    expect(graph.edges.length, 1);
+
+    final points = StarSphereMath.buildSphereLayout(graph.nodes, graph.edges);
+    expect(points.length, 2);
+    for (final p in points) {
+      final norm = p.x * p.x + p.y * p.y + p.z * p.z;
+      expect(norm, greaterThan(0.5));
+      expect(norm, lessThan(1.4));
+    }
+
+    final projected = StarSphereMath.projectPoint(
+      star: points.first,
+      yaw: 0.4,
+      pitch: 0.2,
+      canvasSize: const Size(400, 600),
+      zoom: 1.0,
+    );
+    expect(projected.screenX.isFinite, isTrue);
+    expect(projected.screenY.isFinite, isTrue);
+    expect(projected.radius, greaterThan(0));
+  });
+
+  testWidgets('StarPlanetView renders 3D canvas and switches modes', (tester) async {
+    final notes = [
+      _makeNote('a.md', '第一原则', '1_我的观点与原则', '关联 [[好比喻]]'),
+      _makeNote('b.md', '好比喻', '2_现成话与好比喻', '孤立节点测试'),
+      _makeNote('c.md', '未连线笔记', '0_收件箱', '没有双链'),
+    ];
+    final graph = GraphData.fromNotes(notes);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StarPlanetView(
+            allNotes: notes,
+            graphData: graph,
+            currentNote: notes.first,
+            theme: AppThemes.byId(AppThemes.defaultThemeId),
+            onOpenNote: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('已链接'), findsOneWidget);
+    expect(find.text('全库星球'), findsOneWidget);
+    expect(find.text('当前局部'), findsOneWidget);
+
+    await tester.tap(find.text('全库星球'));
+    await tester.pump();
+    expect(find.text('3星 · 1线'), findsOneWidget);
+  });
+
+  testWidgets('ObsidianStarApp boots cleanly with mocked storage', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = await StorageService.create();
+
+    await tester.pumpWidget(ObsidianStarApp(storage: storage));
+    await tester.pump();
+
+    expect(find.text('星图笔记'), findsOneWidget);
+    expect(find.text('暂无可阅读的笔记卡片'), findsOneWidget);
+  });
+}

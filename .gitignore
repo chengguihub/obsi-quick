@@ -1,0 +1,31 @@
+# Environment & secrets
+.env
+*.env.local
+
+# Python
+**/__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+
+# Flutter / Dart / Android generated scaffold
+app/build/
+app/.dart_tool/
+app/.packages
+app/android/
+app/ios/
+app/linux/
+app/macos/
+app/web/
+app/windows/
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

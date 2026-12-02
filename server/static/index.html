@@ -1,0 +1,3284 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-style="obsidian-own">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#1F1F1F" id="meta-theme-color" />
+  <title>随手记 · 闪卡</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/static/fonts/fonts.css?v=sarasa2" />
+  <style>
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+      --font-sarasa: "Sarasa Gothic SC", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      --font-reading: var(--font-sarasa);
+      --body-size: 16px;
+      --body-lh: 1.86;
+    }
+
+    /* 0. Obsidian 同款 (复刻本机 Minimal + Style Settings 暖炭沙金) */
+    [data-style="obsidian-own"] {
+      --bg: #1F1F1F;
+      --sheet-bg: #1F1F1F;
+      --card: #252525;
+      --surface-sub: #2C2C2C;
+      --ink: #DED8D0;
+      --body: #D6D2CC;
+      --muted: #A7A095;
+      --accent: #9C8862;
+      --accent-soft: rgba(156, 136, 98, 0.16);
+      --accent-text: #B29B73;
+      --hair: #404040;
+      --glass: rgba(44, 44, 44, 0.92);
+      --shadow-card: 0 12px 28px -10px rgba(0, 0, 0, 0.56);
+      --shadow-dock: 0 10px 24px -6px rgba(0, 0, 0, 0.64);
+      --shadow-fab: 0 8px 20px -4px rgba(156, 136, 98, 0.36);
+      --quote-bg: rgba(44, 44, 44, 0.55);
+      --code-bg: #2F2D2A;
+      --overlay: rgba(0, 0, 0, 0.68);
+      --seg-off: rgba(214, 210, 204, 0.14);
+      --fade-zero: rgba(37, 37, 37, 0);
+    }
+
+    [data-style="obsidian-own"] body {
+      font-family: var(--font-reading);
+    }
+    [data-style="obsidian-own"] ::selection {
+      background: #4A433A;
+      color: #DED8D0;
+    }
+    [data-style="obsidian-own"] .md-body h1 { color: #DED8D0; }
+    [data-style="obsidian-own"] .md-body h2 { color: #D6CFC6; font-weight: 600; }
+    [data-style="obsidian-own"] .md-body h3 { color: #CEC6BC; font-weight: 600; }
+    [data-style="obsidian-own"] .md-body h4 { color: #C4BCB1; font-weight: 600; }
+    [data-style="obsidian-own"] .md-body strong { color: #DDD5CA; font-weight: 600; }
+    [data-style="obsidian-own"] .md-body em { color: #CFC7BC; }
+    [data-style="obsidian-own"] .md-body code {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: #D8D2C8;
+      background: #2F2D2A;
+    }
+    [data-style="obsidian-own"] .md-body pre {
+      border: 1px solid #404040;
+    }
+    [data-style="obsidian-own"] .md-body blockquote {
+      border: 1px solid #404040;
+      border-left: 3px solid #9C8862;
+    }
+    [data-style="obsidian-own"] .md-body a {
+      color: #B29B73;
+      border-bottom-color: rgba(178, 155, 115, 0.35);
+    }
+    [data-style="obsidian-own"] .md-body a:hover {
+      color: #C0AA83;
+    }
+    [data-style="obsidian-own"] .date-text,
+    [data-style="obsidian-own"] .sub-chip {
+      color: #BEB8AF;
+    }
+
+    /* 1. 清透白 (iOS Light) */
+    [data-style="ios-light"] {
+      --bg: #F2F3F7;
+      --sheet-bg: #F2F3F7;
+      --card: #FFFFFF;
+      --surface-sub: #EAECEF;
+      --ink: #111827;
+      --body: #2C3340;
+      --muted: #868E9B;
+      --accent: #007AFF;
+      --accent-soft: rgba(0, 122, 255, 0.10);
+      --accent-text: #0066D6;
+      --hair: rgba(17, 24, 39, 0.065);
+      --glass: rgba(255, 255, 255, 0.90);
+      --shadow-card: 0 10px 26px -10px rgba(17, 24, 39, 0.09);
+      --shadow-dock: 0 8px 22px -6px rgba(17, 24, 39, 0.12);
+      --shadow-fab: 0 8px 20px -4px rgba(0, 122, 255, 0.40);
+      --quote-bg: #F4F8FF;
+      --code-bg: #F3F4F6;
+      --overlay: rgba(15, 23, 42, 0.42);
+      --seg-off: rgba(17, 24, 39, 0.10);
+      --fade-zero: rgba(255, 255, 255, 0);
+    }
+
+    /* 2. 日常宣纸 (AnxReader Day) */
+    [data-style="xuanzhi"] {
+      --bg: #F4EFE2;
+      --sheet-bg: #F4EFE2;
+      --card: #FFFCF4;
+      --surface-sub: #ECE5D3;
+      --ink: #282726;
+      --body: #3D3A35;
+      --muted: #7C7466;
+      --accent: #B45309;
+      --accent-soft: rgba(180, 83, 9, 0.11);
+      --accent-text: #92400E;
+      --hair: rgba(61, 58, 53, 0.08);
+      --glass: rgba(255, 252, 244, 0.92);
+      --shadow-card: 0 10px 24px -10px rgba(68, 52, 28, 0.11);
+      --shadow-dock: 0 8px 22px -6px rgba(68, 52, 28, 0.14);
+      --shadow-fab: 0 8px 20px -4px rgba(180, 83, 9, 0.36);
+      --quote-bg: #F7F1E1;
+      --code-bg: #EFE9D8;
+      --overlay: rgba(34, 28, 18, 0.44);
+      --seg-off: rgba(40, 39, 38, 0.11);
+      --fade-zero: rgba(255, 252, 244, 0);
+    }
+
+    /* 3. 墨水屏暖灰 (E-Ink Warm Gray) */
+    [data-style="eink-gray"] {
+      --bg: #E6E3DB;
+      --sheet-bg: #E6E3DB;
+      --card: #F5F3EE;
+      --surface-sub: #DCD8CE;
+      --ink: #1A1918;
+      --body: #2E2C29;
+      --muted: #6C6962;
+      --accent: #4A4742;
+      --accent-soft: rgba(74, 71, 66, 0.12);
+      --accent-text: #2B2926;
+      --hair: rgba(26, 25, 24, 0.09);
+      --glass: rgba(245, 243, 238, 0.92);
+      --shadow-card: 0 8px 20px -8px rgba(26, 25, 24, 0.10);
+      --shadow-dock: 0 8px 20px -6px rgba(26, 25, 24, 0.14);
+      --shadow-fab: 0 8px 18px -4px rgba(42, 40, 37, 0.34);
+      --quote-bg: #ECE9E0;
+      --code-bg: #E5E1D7;
+      --overlay: rgba(20, 19, 18, 0.46);
+      --seg-off: rgba(26, 25, 24, 0.12);
+      --fade-zero: rgba(245, 243, 238, 0);
+    }
+
+    /* 4. 深夜暖炭 (AnxReader Night) */
+    [data-style="warm-dark"] {
+      --bg: #161513;
+      --sheet-bg: #161513;
+      --card: #211F1C;
+      --surface-sub: #2B2824;
+      --ink: #DFDDD4;
+      --body: #C5C2B7;
+      --muted: #8C877C;
+      --accent: #D97706;
+      --accent-soft: rgba(217, 119, 6, 0.18);
+      --accent-text: #FBBF24;
+      --hair: rgba(223, 221, 212, 0.085);
+      --glass: rgba(36, 34, 30, 0.92);
+      --shadow-card: 0 12px 28px -10px rgba(0, 0, 0, 0.62);
+      --shadow-dock: 0 10px 24px -6px rgba(0, 0, 0, 0.68);
+      --shadow-fab: 0 8px 20px -4px rgba(217, 119, 6, 0.38);
+      --quote-bg: rgba(217, 119, 6, 0.10);
+      --code-bg: #2A2723;
+      --overlay: rgba(0, 0, 0, 0.68);
+      --seg-off: rgba(255, 255, 255, 0.13);
+      --fade-zero: rgba(33, 31, 28, 0);
+    }
+
+    /* 5. 深夜松针 (AnxReader Pine Green) */
+    [data-style="pine-dark"] {
+      --bg: #101815;
+      --sheet-bg: #101815;
+      --card: #18231F;
+      --surface-sub: #22302A;
+      --ink: #D8E4DD;
+      --body: #B7C9BF;
+      --muted: #7F968A;
+      --accent: #4FA88C;
+      --accent-soft: rgba(79, 168, 140, 0.18);
+      --accent-text: #7CD2B6;
+      --hair: rgba(216, 228, 221, 0.085);
+      --glass: rgba(26, 38, 33, 0.92);
+      --shadow-card: 0 12px 28px -10px rgba(0, 0, 0, 0.64);
+      --shadow-dock: 0 10px 24px -6px rgba(0, 0, 0, 0.70);
+      --shadow-fab: 0 8px 20px -4px rgba(79, 168, 140, 0.36);
+      --quote-bg: rgba(79, 168, 140, 0.10);
+      --code-bg: #1F2D27;
+      --overlay: rgba(4, 10, 8, 0.72);
+      --seg-off: rgba(216, 228, 221, 0.13);
+      --fade-zero: rgba(24, 35, 31, 0);
+    }
+
+    /* 6. OLED 纯黑 (Pure Black) */
+    [data-style="oled-dark"] {
+      --bg: #000000;
+      --sheet-bg: #111216;
+      --card: #16171B;
+      --surface-sub: #23252C;
+      --ink: #F9FAFB;
+      --body: #D1D5DB;
+      --muted: #8E939E;
+      --accent: #0A84FF;
+      --accent-soft: rgba(10, 132, 255, 0.18);
+      --accent-text: #5AC8FA;
+      --hair: rgba(255, 255, 255, 0.085);
+      --glass: rgba(28, 29, 34, 0.92);
+      --shadow-card: 0 12px 28px -10px rgba(0, 0, 0, 0.75);
+      --shadow-dock: 0 10px 24px -6px rgba(0, 0, 0, 0.75);
+      --shadow-fab: 0 8px 20px -4px rgba(10, 132, 255, 0.42);
+      --quote-bg: rgba(10, 132, 255, 0.09);
+      --code-bg: #1F2128;
+      --overlay: rgba(0, 0, 0, 0.72);
+      --seg-off: rgba(255, 255, 255, 0.14);
+      --fade-zero: rgba(22, 23, 27, 0);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.24s ease, color 0.24s ease;
+    }
+
+    .app-shell {
+      max-width: 480px;
+      height: 100dvh;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      padding: max(10px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+      position: relative;
+      background: var(--bg);
+      transform-origin: center top;
+      will-change: transform;
+      transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 320ms ease, background-color 0.24s ease;
+    }
+
+    body.sheet-open .app-shell {
+      transform: scale3d(0.955, 0.955, 1) translate3d(0, 6px, 0);
+      border-radius: 22px;
+      overflow: hidden;
+    }
+
+    /* 1. 分段进度条 */
+    .seg-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: 10px;
+      flex-shrink: 0;
+      margin-bottom: 6px;
+    }
+
+    .seg-item {
+      flex: 1;
+      height: 3px;
+      border-radius: 999px;
+      background: var(--seg-off);
+      transition: background-color 0.2s ease;
+    }
+    .seg-item.passed { background: var(--accent); opacity: 0.45; }
+    .seg-item.active { background: var(--accent); opacity: 1; height: 3.5px; }
+
+    .smooth-track {
+      width: 100%;
+      height: 3px;
+      border-radius: 999px;
+      background: var(--seg-off);
+      overflow: hidden;
+    }
+    .smooth-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 0.2s cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+
+    /* 2. 极简顶栏 */
+    .topbar {
+      height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+
+    .scope-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: none;
+      background: transparent;
+      padding: 4px 2px;
+      cursor: pointer;
+      color: var(--ink);
+    }
+
+    .scope-title { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+    .counter-chip {
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      background: var(--surface-sub);
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+
+    .top-actions { display: flex; align-items: center; gap: 4px; }
+    .top-icon-btn {
+      width: 34px;
+      height: 34px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 0.12s ease, color 0.12s ease, transform 0.12s ease;
+    }
+    .top-icon-btn:active { background: var(--surface-sub); color: var(--ink); transform: scale(0.91); }
+    .top-icon-btn.spinning svg { animation: spin 0.7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* 3. 三槽位零延迟物理舞台 */
+    .card-stage {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      margin-bottom: 14px;
+      touch-action: pan-y;
+    }
+
+    .flashcard {
+      position: absolute;
+      inset: 0;
+      background: var(--card);
+      border: 1px solid var(--hair);
+      border-radius: 26px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      contain: layout style paint;
+      will-change: transform, opacity;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
+    .card-header {
+      padding: 18px 22px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .badge-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .cat-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      font-size: 11.5px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+    .date-text {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .edit-btn {
+      border: none;
+      background: var(--surface-sub);
+      color: var(--body);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .edit-btn:active { transform: scale(0.94); }
+    .edit-btn.primary { background: var(--accent); color: #FFFFFF; }
+
+    .card-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 4px 22px 48px;
+      font-family: var(--font-reading);
+    }
+    .card-scroll::-webkit-scrollbar { width: 3px; }
+    .card-scroll::-webkit-scrollbar-thumb { background: var(--hair); border-radius: 999px; }
+
+    .card-fade-bottom {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 38px;
+      background: linear-gradient(to bottom, var(--fade-zero), var(--card) 86%);
+      pointer-events: none;
+      border-bottom-left-radius: 26px;
+      border-bottom-right-radius: 26px;
+    }
+
+    .note-prefix-tag {
+      display: inline-block;
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent-text);
+      margin-bottom: 6px;
+      letter-spacing: 0.02em;
+    }
+
+    .note-title {
+      margin: 0 0 12px;
+      font-family: var(--font-reading);
+      font-size: calc(var(--body-size) + 6px);
+      line-height: 1.35;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+      word-break: break-word;
+    }
+
+    .sub-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 16px;
+      font-family: var(--font-sans);
+    }
+
+    .sub-chip {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--surface-sub);
+      color: var(--muted);
+    }
+
+    .md-body {
+      font-family: var(--font-reading);
+      font-size: var(--body-size);
+      line-height: var(--body-lh);
+      color: var(--body);
+      word-break: break-word;
+    }
+    .md-body p { margin: 0 0 14px; }
+    .md-body p:last-child { margin-bottom: 0; }
+    .md-body h1, .md-body h2, .md-body h3, .md-body h4 {
+      color: var(--ink);
+      margin: 22px 0 10px;
+      line-height: 1.4;
+      font-weight: 700;
+    }
+    .md-body h1 { font-size: calc(var(--body-size) + 3px); }
+    .md-body h2 { font-size: calc(var(--body-size) + 1.5px); }
+    .md-body h3 { font-size: var(--body-size); }
+    .md-body blockquote {
+      margin: 14px 0;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border-left: 3px solid var(--accent);
+      background: var(--quote-bg);
+      color: var(--body);
+    }
+    .md-body ul, .md-body ol { margin: 8px 0 14px; padding-left: 20px; }
+    .md-body li { margin-bottom: 6px; }
+    .md-body hr { border: none; border-top: 1px solid var(--hair); margin: 18px 0; }
+    .md-body code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.85em;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: var(--code-bg);
+      color: var(--ink);
+    }
+    .md-body pre {
+      margin: 12px 0;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--code-bg);
+      overflow-x: auto;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .md-body pre code { padding: 0; background: transparent; }
+    .md-body img {
+      display: block;
+      max-width: 100%;
+      border-radius: 14px;
+      margin: 12px 0;
+      border: 1px solid var(--hair);
+      cursor: zoom-in;
+    }
+    .wikilink {
+      border: none;
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      padding: 1px 7px;
+      margin: 0 2px;
+      border-radius: 6px;
+      font-size: 0.92em;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .md-body a {
+      color: var(--accent-text);
+      text-decoration: none;
+      border-bottom: 1px solid var(--accent-soft);
+    }
+
+    .editor-area {
+      width: 100%;
+      min-height: 360px;
+      height: 100%;
+      border: none;
+      background: transparent;
+      color: var(--ink);
+      font-size: var(--body-size);
+      line-height: 1.8;
+      font-family: var(--font-reading);
+      outline: none;
+      resize: none;
+      padding: 0;
+    }
+
+    /* 4. 底部灵动岛 + 独立 + 速记 */
+    .dock-wrap {
+      height: 54px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .floating-island {
+      flex: 1;
+      height: 52px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--hair);
+      box-shadow: var(--shadow-dock);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      align-items: center;
+      padding: 0 6px;
+    }
+
+    .island-btn {
+      height: 40px;
+      border: none;
+      background: transparent;
+      color: var(--ink);
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 0.1s ease, transform 0.1s ease;
+    }
+    .island-btn:active { background: var(--surface-sub); transform: scale(0.88); }
+
+    .fab-add {
+      width: 52px;
+      height: 52px;
+      border-radius: 999px;
+      border: none;
+      background: var(--accent);
+      color: #FFFFFF;
+      box-shadow: var(--shadow-fab);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+    .fab-add:active { transform: scale(0.90); opacity: 0.92; }
+
+    /* 5. 原生 iOS 景深弹出抽屉（非对称进出曲线 + 合成层隔离） */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: var(--overlay);
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 240ms ease, visibility 0s linear 240ms;
+    }
+    .sheet-backdrop.open {
+      visibility: visible;
+      opacity: 1;
+      pointer-events: auto;
+      transition: opacity 240ms ease, visibility 0s;
+    }
+
+    .sheet {
+      width: 100%;
+      max-width: 480px;
+      max-height: 86dvh;
+      background: var(--sheet-bg);
+      border-top-left-radius: 26px;
+      border-top-right-radius: 26px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      contain: layout style paint;
+      padding-bottom: max(18px, env(safe-area-inset-bottom));
+      transform: translate3d(0, 100%, 0);
+      will-change: transform;
+      transition: transform 220ms cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .sheet-backdrop.open .sheet {
+      transform: translate3d(0, 0, 0);
+      transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .sheet-drag-zone { flex-shrink: 0; touch-action: none; }
+    .sheet-handle {
+      width: 38px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--seg-off);
+      margin: 10px auto 4px;
+    }
+    .sheet-head {
+      padding: 6px 20px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .sheet-title { font-size: 17px; font-weight: 700; color: var(--ink); }
+    .sheet-close {
+      border: none;
+      background: var(--surface-sub);
+      color: var(--body);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .sheet-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0 16px 14px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .ios-search-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: var(--card);
+      border: 1px solid var(--hair);
+    }
+    .ios-search-input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--ink);
+      font-size: 14.5px;
+      outline: none;
+    }
+
+    .seg-tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 12px 0;
+      scrollbar-width: none;
+    }
+    .seg-tabs::-webkit-scrollbar { display: none; }
+    .seg-tab {
+      border: none;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: var(--card);
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      border: 1px solid var(--hair);
+    }
+    .seg-tab.active { background: var(--accent); border-color: var(--accent); color: #FFFFFF; }
+
+    .ios-group {
+      background: var(--card);
+      border-radius: 18px;
+      border: 1px solid var(--hair);
+      overflow: hidden;
+    }
+
+    .hit-item {
+      width: 100%;
+      text-align: left;
+      padding: 13px 16px;
+      border: none;
+      border-bottom: 1px solid var(--hair);
+      background: transparent;
+      color: var(--ink);
+      cursor: pointer;
+      display: block;
+      font-family: var(--font-reading);
+    }
+    .hit-item:last-child { border-bottom: none; }
+    .hit-item:active { background: var(--surface-sub); }
+    .hit-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .hit-badge {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent-text);
+      background: var(--accent-soft);
+      padding: 2px 8px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+    .hit-excerpt {
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* 外观与风格面板 */
+    .style-section-label { font-size: 12px; font-weight: 600; color: var(--muted); margin: 4px 0 8px 4px; }
+    .style-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
+    .style-card {
+      border-radius: 16px;
+      border: 2px solid var(--hair);
+      padding: 12px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .style-card:active { transform: scale(0.97); }
+    .style-card.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+    .style-card.featured { grid-column: 1 / -1; justify-content: space-between; padding: 13px 14px; }
+    .style-card-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .palette-dots { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    .palette-dot { width: 10px; height: 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16); }
+    .swatch-circle {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border: 1px solid rgba(128,128,128,0.25);
+    }
+    .swatch-dot { width: 10px; height: 10px; border-radius: 999px; }
+    .style-card-info { min-width: 0; }
+    .style-card-name { font-size: 13.5px; font-weight: 700; line-height: 1.25; }
+    .style-card-sub { font-size: 11px; opacity: 0.72; margin-top: 2px; }
+
+    .seg-control {
+      display: grid;
+      background: var(--card);
+      border: 1px solid var(--hair);
+      border-radius: 14px;
+      padding: 4px;
+      gap: 4px;
+      margin-bottom: 14px;
+    }
+    .seg-control-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 9px 6px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .seg-control-btn.active { background: var(--accent); color: #FFFFFF; }
+
+    .inbox-card {
+      background: var(--card);
+      border-radius: 18px;
+      border: 1px solid var(--hair);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .inbox-title-in {
+      border: none;
+      border-bottom: 1px solid var(--hair);
+      background: transparent;
+      color: var(--ink);
+      font-size: 15.5px;
+      font-weight: 600;
+      padding: 4px 0 10px;
+      outline: none;
+      font-family: var(--font-reading);
+    }
+    .inbox-body-in {
+      border: none;
+      background: transparent;
+      color: var(--ink);
+      font-size: 15px;
+      line-height: 1.8;
+      min-height: 165px;
+      font-family: var(--font-reading);
+      outline: none;
+      resize: none;
+    }
+    .ios-primary-btn {
+      width: 100%;
+      height: 46px;
+      border-radius: 14px;
+      border: none;
+      background: var(--accent);
+      color: #FFFFFF;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 12px;
+      box-shadow: var(--shadow-fab);
+    }
+
+    .toast {
+      position: fixed;
+      top: max(18px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translate3d(-50%, -14px, 0);
+      z-index: 60;
+      background: var(--ink);
+      color: var(--bg);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.18s ease;
+    }
+    .toast.show { opacity: 1; transform: translate3d(-50%, 0, 0); }
+
+    .img-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 70;
+      background: rgba(0,0,0,0.9);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .img-modal.open { display: flex; }
+    .img-modal img { max-width: 100%; max-height: 90dvh; border-radius: 12px; }
+
+    /* 6. 笔记链接星图抽屉 */
+    .sheet.graph-sheet {
+      height: 88dvh;
+      max-height: 90dvh;
+      padding-bottom: max(12px, env(safe-area-inset-bottom));
+    }
+    .graph-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 16px 10px;
+      flex-shrink: 0;
+    }
+    .graph-mode-tabs {
+      display: inline-flex;
+      background: var(--surface-sub);
+      border-radius: 999px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .graph-mode-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .graph-mode-btn.active {
+      background: var(--card);
+      color: var(--ink);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+    .graph-stats {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .graph-stage {
+      flex: 1;
+      min-height: 0;
+      margin: 0 14px;
+      border-radius: 20px;
+      background: var(--card);
+      border: 1px solid var(--hair);
+      position: relative;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .graph-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    .graph-canvas:active { cursor: grabbing; }
+    .graph-legend {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 52px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .graph-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--glass);
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--hair);
+    }
+    .graph-legend-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+    .graph-zoom-ctrls {
+      position: absolute;
+      right: 10px;
+      top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 3;
+    }
+    .graph-ctrl-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      border: 1px solid var(--hair);
+      background: var(--glass);
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+      transition: transform 0.1s ease, background-color 0.12s ease;
+    }
+    .graph-ctrl-btn:active { transform: scale(0.9); background: var(--surface-sub); }
+    .graph-empty-hint {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 24px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      z-index: 2;
+      pointer-events: auto;
+    }
+    .graph-empty-hint.show { display: flex; }
+    .graph-preview-card {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+      z-index: 4;
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--hair);
+      border-radius: 16px;
+      padding: 12px 14px;
+      box-shadow: var(--shadow-dock);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      opacity: 0;
+      transform: translate3d(0, 14px, 0);
+      pointer-events: none;
+      transition: opacity 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .graph-preview-card.show {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+      pointer-events: auto;
+    }
+    .graph-preview-info { min-width: 0; flex: 1; }
+    .graph-preview-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 3px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .graph-preview-dot { width: 7px; height: 7px; border-radius: 999px; flex-shrink: 0; }
+    .graph-preview-title {
+      font-family: var(--font-reading);
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .graph-preview-excerpt {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .graph-open-btn {
+      border: none;
+      background: var(--accent);
+      color: #FFFFFF;
+      padding: 8px 13px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .graph-open-btn:active { transform: scale(0.94); }
+    .graph-foot-tip {
+      text-align: center;
+      font-size: 11px;
+      color: var(--muted);
+      padding: 8px 16px 0;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div id="seg-bar" class="seg-bar"></div>
+
+    <header class="topbar">
+      <button id="scope-btn" class="scope-btn" title="切换精选池或全部笔记">
+        <span id="scope-label" class="scope-title">精选卡片</span>
+        <span id="counter-text" class="counter-chip">-- / --</span>
+      </button>
+
+      <div class="top-actions">
+        <button id="btn-graph" class="top-icon-btn" title="笔记链接星图" aria-label="链接星图">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="17" r="2.6"/><circle cx="18" cy="16" r="2.6"/><circle cx="12" cy="6" r="2.8"/><path d="M10.4 8.3 7.5 14.7M13.7 8.2l3 5.5M8.6 16.8l6.8-.5"/></svg>
+        </button>
+        <button id="btn-refresh" class="top-icon-btn" title="从群晖刷新" aria-label="刷新">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        </button>
+        <button id="btn-theme" class="top-icon-btn" title="外观风格与字体" aria-label="外观风格">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 三槽位预渲染物理舞台 -->
+    <main id="card-stage" class="card-stage">
+      <article id="card-slot-0" class="flashcard" style="z-index:3;opacity:1;transform:translate3d(0,0,0) scale3d(1,1,1);">
+        <div class="card-header">
+          <div class="badge-row">
+            <span class="cat-pill slot-folder">笔记</span>
+            <span class="date-text slot-date"></span>
+          </div>
+          <div class="slot-edit-actions"><button class="edit-btn" data-edit-start="1">编辑</button></div>
+        </div>
+        <div class="card-scroll slot-scroll">
+          <div style="color:var(--muted);font-size:14px;padding:48px 0;text-align:center;">正在加载…</div>
+        </div>
+        <div class="card-fade-bottom slot-fade"></div>
+      </article>
+
+      <article id="card-slot-1" class="flashcard" style="z-index:1;opacity:0;pointer-events:none;transform:translate3d(0,8px,0) scale3d(0.95,0.95,1);">
+        <div class="card-header">
+          <div class="badge-row">
+            <span class="cat-pill slot-folder">笔记</span>
+            <span class="date-text slot-date"></span>
+          </div>
+          <div class="slot-edit-actions"><button class="edit-btn" data-edit-start="1">编辑</button></div>
+        </div>
+        <div class="card-scroll slot-scroll"></div>
+        <div class="card-fade-bottom slot-fade"></div>
+      </article>
+
+      <article id="card-slot-2" class="flashcard" style="z-index:1;opacity:0;pointer-events:none;transform:translate3d(0,8px,0) scale3d(0.95,0.95,1);">
+        <div class="card-header">
+          <div class="badge-row">
+            <span class="cat-pill slot-folder">笔记</span>
+            <span class="date-text slot-date"></span>
+          </div>
+          <div class="slot-edit-actions"><button class="edit-btn" data-edit-start="1">编辑</button></div>
+        </div>
+        <div class="card-scroll slot-scroll"></div>
+        <div class="card-fade-bottom slot-fade"></div>
+      </article>
+    </main>
+
+    <footer class="dock-wrap">
+      <nav class="floating-island" aria-label="主导航">
+        <button id="btn-prev" class="island-btn" title="上一张" aria-label="上一张">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <button id="btn-search" class="island-btn" title="搜索笔记" aria-label="搜索">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7.5"/><path d="m20.5 20.5-4.2-4.2"/></svg>
+        </button>
+        <button id="btn-base" class="island-btn" title="判断总表" aria-label="总表">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M9.5 10v10"/></svg>
+        </button>
+        <button id="btn-next" class="island-btn" title="下一张" aria-label="下一张">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+      </nav>
+
+      <button id="btn-add" class="fab-add" title="速记进收件箱" aria-label="速记">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </footer>
+  </div>
+
+  <!-- 外观与风格面板 -->
+  <div id="sheet-style" class="sheet-backdrop">
+    <div class="sheet">
+      <div class="sheet-drag-zone">
+        <div class="sheet-handle"></div>
+        <div class="sheet-head">
+          <span class="sheet-title">阅读风格与字体</span>
+          <button class="sheet-close" data-close="sheet-style">完成</button>
+        </div>
+      </div>
+      <div class="sheet-body">
+        <div class="style-section-label">主题风格（Obsidian 同款 + 6 套护眼配色）</div>
+        <div id="style-grid" class="style-grid"></div>
+
+        <div class="style-section-label">阅读字体</div>
+        <div id="font-control" class="seg-control" style="grid-template-columns: repeat(2, 1fr);">
+          <button class="seg-control-btn" data-font="sarasa">更纱黑体</button>
+          <button class="seg-control-btn" data-font="sans">现代系统黑体</button>
+        </div>
+
+        <div class="style-section-label">正文字号</div>
+        <div id="size-control" class="seg-control" style="grid-template-columns: repeat(3, 1fr);">
+          <button class="seg-control-btn" data-size="small">偏小</button>
+          <button class="seg-control-btn" data-size="medium">标准</button>
+          <button class="seg-control-btn" data-size="large">偏大</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 搜索抽屉 -->
+  <div id="sheet-search" class="sheet-backdrop">
+    <div class="sheet">
+      <div class="sheet-drag-zone">
+        <div class="sheet-handle"></div>
+        <div class="sheet-head">
+          <span class="sheet-title">搜索笔记</span>
+          <button class="sheet-close" data-close="sheet-search">关闭</button>
+        </div>
+      </div>
+      <div class="sheet-body">
+        <div class="ios-search-wrap">
+          <svg width="16" height="16" style="color:var(--muted);flex-shrink:0;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7.5"/><path d="m20.5 20.5-4.2-4.2"/></svg>
+          <input id="search-input" class="ios-search-input" type="search" placeholder="搜标题或正文关键词…" />
+        </div>
+        <div id="search-cats" class="seg-tabs">
+          <button class="seg-tab active" data-cat="全部">全部</button>
+          <button class="seg-tab" data-cat="观点原则">观点原则</button>
+          <button class="seg-tab" data-cat="好比喻">好比喻</button>
+          <button class="seg-tab" data-cat="收件箱">收件箱</button>
+          <button class="seg-tab" data-cat="旧库归档">归档</button>
+        </div>
+        <div id="search-results" class="ios-group"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 判断总表抽屉 -->
+  <div id="sheet-base" class="sheet-backdrop">
+    <div class="sheet">
+      <div class="sheet-drag-zone">
+        <div class="sheet-handle"></div>
+        <div class="sheet-head">
+          <span class="sheet-title">判断总表</span>
+          <button class="sheet-close" data-close="sheet-base">关闭</button>
+        </div>
+      </div>
+      <div class="sheet-body">
+        <div id="base-filters" class="seg-tabs" style="padding-top:2px;">
+          <button class="seg-tab active" data-status="全部">全部</button>
+        </div>
+        <div id="base-results" class="ios-group"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 速记抽屉 -->
+  <div id="sheet-inbox" class="sheet-backdrop">
+    <div class="sheet">
+      <div class="sheet-drag-zone">
+        <div class="sheet-handle"></div>
+        <div class="sheet-head">
+          <span class="sheet-title">速记一条</span>
+          <button class="sheet-close" data-close="sheet-inbox">取消</button>
+        </div>
+      </div>
+      <div class="sheet-body">
+        <div class="inbox-card">
+          <input id="inbox-title" class="inbox-title-in" type="text" placeholder="标题（可留空，自动取首句）" />
+          <textarea id="inbox-content" class="inbox-body-in" placeholder="写下此刻的想法、判断或灵感，直接存进收件箱…"></textarea>
+        </div>
+        <button id="btn-inbox-submit" class="ios-primary-btn">存入收件箱</button>
+        <div id="inbox-draft-hint" style="font-size:11.5px;color:var(--muted);margin-top:8px;text-align:center;">输入内容自动存本地草稿，不怕误关</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 笔记链接星图抽屉 -->
+  <div id="sheet-graph" class="sheet-backdrop">
+    <div class="sheet graph-sheet">
+      <div class="sheet-drag-zone">
+        <div class="sheet-handle"></div>
+        <div class="sheet-head">
+          <span class="sheet-title">笔记链接星图</span>
+          <button class="sheet-close" data-close="sheet-graph">关闭</button>
+        </div>
+      </div>
+      <div class="graph-toolbar">
+        <div id="graph-mode-tabs" class="graph-mode-tabs">
+          <button class="graph-mode-btn active" data-gmode="linked">已链接</button>
+          <button class="graph-mode-btn" data-gmode="all">全库星图</button>
+          <button class="graph-mode-btn" data-gmode="local">当前局部</button>
+        </div>
+        <span id="graph-stats" class="graph-stats">-- 节点 · -- 连线</span>
+      </div>
+      <div id="graph-stage" class="graph-stage">
+        <canvas id="graph-canvas" class="graph-canvas"></canvas>
+        <div id="graph-legend" class="graph-legend"></div>
+        <div class="graph-zoom-ctrls">
+          <button id="graph-zoom-in" class="graph-ctrl-btn" title="放大" aria-label="放大">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+          <button id="graph-zoom-out" class="graph-ctrl-btn" title="缩小" aria-label="缩小">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg>
+          </button>
+          <button id="graph-fit" class="graph-ctrl-btn" title="居中适配" aria-label="居中">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+          </button>
+        </div>
+        <div id="graph-empty-hint" class="graph-empty-hint">
+          <div id="graph-empty-text">当前笔记暂无双向链接</div>
+          <button id="graph-switch-linked" class="graph-open-btn" type="button">查看全库已链接星图</button>
+        </div>
+        <div id="graph-preview-card" class="graph-preview-card">
+          <div class="graph-preview-info">
+            <div class="graph-preview-meta">
+              <span id="gp-dot" class="graph-preview-dot"></span>
+              <span id="gp-folder"></span>
+              <span id="gp-deg"></span>
+            </div>
+            <div id="gp-title" class="graph-preview-title"></div>
+            <div id="gp-excerpt" class="graph-preview-excerpt"></div>
+          </div>
+          <button id="gp-open-btn" class="graph-open-btn" type="button">打开</button>
+        </div>
+      </div>
+      <div class="graph-foot-tip">轻点星点看关系 · 拖拽拨动星座 · 双指缩放</div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <div id="img-modal" class="img-modal"><img id="img-modal-pic" alt="预览" /></div>
+
+  <script>
+    const STYLES = [
+      { id: "obsidian-own", name: "Obsidian 同款", sub: "暖炭沙金 · 复刻电脑端配色", bg: "#1F1F1F", card: "#252525", text: "#DED8D0", accent: "#9C8862", featured: true, dots: ["#1F1F1F", "#252525", "#D6D2CC", "#9C8862"] },
+      { id: "ios-light", name: "清透白", sub: "现代明亮", bg: "#F2F3F7", card: "#FFFFFF", text: "#111827", accent: "#007AFF" },
+      { id: "xuanzhi", name: "日常宣纸", sub: "温和护眼", bg: "#F4EFE2", card: "#FFFCF4", text: "#282726", accent: "#B45309" },
+      { id: "eink-gray", name: "墨水暖灰", sub: "纸墨质感", bg: "#E6E3DB", card: "#F5F3EE", text: "#1A1918", accent: "#4A4742" },
+      { id: "warm-dark", name: "深夜暖炭", sub: "夜间护眼", bg: "#161513", card: "#211F1C", text: "#DFDDD4", accent: "#D97706" },
+      { id: "pine-dark", name: "深夜松针", sub: "墨绿静谧", bg: "#101815", card: "#18231F", text: "#D8E4DD", accent: "#4FA88C" },
+      { id: "oled-dark", name: "OLED 纯黑", sub: "极致深邃", bg: "#000000", card: "#16171B", text: "#F9FAFB", accent: "#0A84FF" }
+    ];
+
+    const SIZE_MAP = {
+      small: { size: "14.5px", lh: "1.82" },
+      medium: { size: "16px", lh: "1.86" },
+      large: { size: "17.5px", lh: "1.90" }
+    };
+
+    const FOLDER_MAP = {
+      "1_我的观点与原则": "观点与原则",
+      "2_现成话与好比喻": "好比喻",
+      "0_收件箱": "收件箱",
+      "90_旧库归档": "归档",
+      "根目录": "总览"
+    };
+
+    const FEATURED_SET = new Set(["1_我的观点与原则", "2_现成话与好比喻", "0_收件箱", "根目录"]);
+    const FEATURED_RANK = { "1_我的观点与原则": 0, "2_现成话与好比喻": 1, "0_收件箱": 2, "根目录": 3 };
+    const CACHE_KEY = "ob_cards_cache_v1";
+    const EDIT_DRAFT_KEY = "ob_edit_draft_v1";
+    const INBOX_DRAFT_KEY = "ob_inbox_draft_v1";
+
+    const appState = {
+      scope: "featured",
+      allNotes: [],
+      cards: [],
+      idx: 0,
+      editing: false,
+      editDirty: false,
+      editSaving: false,
+      editSaveQueued: false,
+      editTimer: null,
+      lastAutoSyncAt: Date.now(),
+      notesFingerprint: "",
+      searchCat: "全部",
+      baseStatus: "全部",
+      searchRendered: false,
+      baseRendered: false,
+      style: localStorage.getItem("ob_style") || "obsidian-own",
+      font: localStorage.getItem("ob_font") === "sans" ? "sans" : "sarasa",
+      size: localStorage.getItem("ob_size") || "medium"
+    };
+
+    // 三槽位引用
+    let slotPrev = document.getElementById("card-slot-2");
+    let slotCurr = document.getElementById("card-slot-0");
+    let slotNext = document.getElementById("card-slot-1");
+    let pendingFlip = null; // { timer, dir, targetIdx, targetSlot }
+
+    const $ = (id) => document.getElementById(id);
+
+    function cleanFolder(raw) {
+      return FOLDER_MAP[raw] || (raw || "").replace(/^\d+_/, "");
+    }
+
+    function splitTitle(rawTitle) {
+      const m = (rawTitle || "").match(/^(判断|比喻|\d{2})_(.+)$/);
+      if (m) return { prefix: m[1] === "00" ? "索引" : m[1], main: m[2] };
+      return { prefix: "", main: rawTitle || "" };
+    }
+
+    function formatShortDate(updatedStr) {
+      const m = (updatedStr || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) return `${parseInt(m[2], 10)}月${parseInt(m[3], 10)}日`;
+      return updatedStr || "";
+    }
+
+    function showToast(msg) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => el.classList.remove("show"), 2000);
+    }
+
+    function applyAppearance(styleId = appState.style, fontId = appState.font, sizeId = appState.size) {
+      if (!STYLES.some(s => s.id === styleId)) styleId = "obsidian-own";
+      if (!SIZE_MAP[sizeId]) sizeId = "medium";
+      appState.style = styleId;
+      appState.font = fontId === "sans" ? "sans" : "sarasa";
+      appState.size = sizeId;
+
+      localStorage.setItem("ob_style", appState.style);
+      localStorage.setItem("ob_font", appState.font);
+      localStorage.setItem("ob_size", appState.size);
+
+      document.documentElement.setAttribute("data-style", appState.style);
+      document.documentElement.style.setProperty(
+        "--font-reading",
+        appState.font === "sarasa" ? "var(--font-sarasa)" : "var(--font-sans)"
+      );
+      document.documentElement.style.setProperty("--body-size", SIZE_MAP[appState.size].size);
+      document.documentElement.style.setProperty("--body-lh", SIZE_MAP[appState.size].lh);
+
+      const stObj = STYLES.find(s => s.id === appState.style);
+      $("meta-theme-color").setAttribute("content", stObj ? stObj.bg : "#1F1F1F");
+      renderStyleControls();
+      if (typeof graphView !== "undefined" && graphView.isOpen()) {
+        graphView.refreshTheme();
+      }
+    }
+
+    function renderStyleControls() {
+      const grid = $("style-grid");
+      if (grid) {
+        grid.innerHTML = STYLES.map(s => `
+          <button class="style-card ${s.featured ? 'featured' : ''} ${appState.style === s.id ? 'active' : ''}" data-pick-style="${s.id}"
+            style="background:${s.card};color:${s.text};">
+            <span class="style-card-left">
+              <span class="swatch-circle" style="background:${s.bg};">
+                <span class="swatch-dot" style="background:${s.accent};"></span>
+              </span>
+              <span class="style-card-info">
+                <div class="style-card-name">${s.name}</div>
+                <div class="style-card-sub">${s.sub}</div>
+              </span>
+            </span>
+            ${s.dots ? `<span class="palette-dots">${s.dots.map(c => `<span class="palette-dot" style="background:${c};"></span>`).join("")}</span>` : ""}
+          </button>
+        `).join("");
+      }
+      $("font-control").querySelectorAll("[data-font]").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.font === appState.font);
+      });
+      $("size-control").querySelectorAll("[data-size]").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.size === appState.size);
+      });
+    }
+
+    function esc(s) {
+      return String(s || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderInline(raw) {
+      let out = esc(raw);
+      out = out.replace(/`([^`]+)`/g, (_, code) => `<code>${code}</code>`);
+      out = out.replace(/!\[\[([^\]]+)\]\]/g, (_, inner) => {
+        const fname = inner.split("|")[0].trim();
+        const url = `/api/asset/${encodeURIComponent(fname)}`;
+        return `<img src="${url}" alt="${fname}" loading="lazy" onclick="openImgModal(this.src)" />`;
+      });
+      out = out.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, url) => {
+        const cleanUrl = url.startsWith("http") ? url : `/api/asset/${encodeURIComponent(url.trim())}`;
+        return `<img src="${cleanUrl}" alt="${alt}" loading="lazy" onclick="openImgModal(this.src)" />`;
+      });
+      out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, (_, txt, url) => {
+        return `<a href="${url}" target="_blank" rel="noopener">${txt}</a>`;
+      });
+      out = out.replace(/\[\[([^\]]+)\]\]/g, (_, inner) => {
+        const parts = inner.split("|");
+        const target = parts[0].trim();
+        const label = (parts[1] || parts[0]).trim();
+        return `<button type="button" class="wikilink" data-wikilink="${target}">${label}</button>`;
+      });
+      out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      out = out.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+      return out;
+    }
+
+    function renderMarkdown(mdText, docTitle) {
+      const rawLines = (mdText || "").replace(/\r\n/g, "\n").split("\n");
+      const firstNonEmpty = rawLines.findIndex(l => l.trim() !== "");
+      if (firstNonEmpty >= 0) {
+        const m = rawLines[firstNonEmpty].trim().match(/^#\s+(.+)$/);
+        if (m && m[1].trim() === (docTitle || "").trim()) rawLines.splice(firstNonEmpty, 1);
+      }
+
+      let html = [], inCode = false, codeBuf = [], listType = null, listBuf = [], quoteBuf = [];
+      const flushList = () => {
+        if (!listType) return;
+        html.push(`<${listType}>${listBuf.map(x => `<li>${renderInline(x)}</li>`).join("")}</${listType}>`);
+        listType = null; listBuf = [];
+      };
+      const flushQuote = () => {
+        if (!quoteBuf.length) return;
+        html.push(`<blockquote>${quoteBuf.map(x => renderInline(x)).join("<br>")}</blockquote>`);
+        quoteBuf = [];
+      };
+
+      for (const line of rawLines) {
+        if (line.trim().startsWith("```")) {
+          flushList(); flushQuote();
+          if (!inCode) { inCode = true; codeBuf = []; }
+          else { html.push(`<pre><code>${esc(codeBuf.join("\n"))}</code></pre>`); inCode = false; }
+          continue;
+        }
+        if (inCode) { codeBuf.push(line); continue; }
+        const trimmed = line.trim();
+        if (!trimmed) { flushList(); flushQuote(); continue; }
+        if (/^[-*_]{3,}$/.test(trimmed)) { flushList(); flushQuote(); html.push("<hr />"); continue; }
+
+        const hMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+        if (hMatch) {
+          flushList(); flushQuote();
+          html.push(`<h${hMatch[1].length}>${renderInline(hMatch[2])}</h${hMatch[1].length}>`);
+          continue;
+        }
+        if (trimmed.startsWith(">")) { flushList(); quoteBuf.push(trimmed.replace(/^>\s?/, "")); continue; }
+        else { flushQuote(); }
+
+        const ulMatch = trimmed.match(/^[-*+]\s+(.+)$/);
+        if (ulMatch) {
+          if (listType && listType !== "ul") flushList();
+          listType = "ul"; listBuf.push(ulMatch[1]); continue;
+        }
+        const olMatch = trimmed.match(/^\d+\.\s+(.+)$/);
+        if (olMatch) {
+          if (listType && listType !== "ol") flushList();
+          listType = "ol"; listBuf.push(olMatch[1]); continue;
+        }
+        flushList();
+        html.push(`<p>${renderInline(trimmed)}</p>`);
+      }
+
+      flushList(); flushQuote();
+      if (inCode) html.push(`<pre><code>${esc(codeBuf.join("\n"))}</code></pre>`);
+      return html.join("") || `<p style="color:var(--muted)">（这篇笔记目前还没有正文内容）</p>`;
+    }
+
+    function getCardHtml(card) {
+      if (!card._bodyHtml) {
+        const tp = splitTitle(card.title);
+        const chips = [];
+        if (card.status) chips.push(`<span class="sub-chip">${esc(card.status)}</span>`);
+        if (card.permanent === "是") chips.push(`<span class="sub-chip">常驻</span>`);
+        if (card.source) chips.push(`<span class="sub-chip">${esc(card.source)}</span>`);
+        card._bodyHtml = `
+          ${tp.prefix ? `<span class="note-prefix-tag">${esc(tp.prefix)}</span>` : ""}
+          <h1 class="note-title">${esc(tp.main)}</h1>
+          ${chips.length ? `<div class="sub-meta">${chips.join("")}</div>` : ""}
+          <div class="md-body">${renderMarkdown(card.body, card.title)}</div>
+        `;
+      }
+      return card._bodyHtml;
+    }
+
+    function wrapIdx(i) {
+      const n = appState.cards.length;
+      return n ? ((i % n) + n) % n : 0;
+    }
+
+    function populateSlot(slotEl, card, isEditing) {
+      const key = card ? `${card.path}|${card.etag}|${isEditing ? 1 : 0}` : "EMPTY";
+      if (slotEl.dataset.boundKey === key) return;
+      slotEl.dataset.boundKey = key;
+
+      const folderEl = slotEl.querySelector(".slot-folder");
+      const dateEl = slotEl.querySelector(".slot-date");
+      const editActions = slotEl.querySelector(".slot-edit-actions");
+      const scrollEl = slotEl.querySelector(".slot-scroll");
+      const fadeEl = slotEl.querySelector(".slot-fade");
+
+      if (!card) {
+        folderEl.textContent = "暂无";
+        dateEl.textContent = "";
+        editActions.innerHTML = "";
+        scrollEl.innerHTML = `<div style="color:var(--muted);padding:48px 0;text-align:center;">桶里还没有笔记</div>`;
+        return;
+      }
+
+      folderEl.textContent = cleanFolder(card.folder);
+      dateEl.textContent = formatShortDate(card.updated);
+
+      if (isEditing) {
+        fadeEl.style.display = "none";
+        let initVal = card.raw || card.body;
+        let statusText = "已同步";
+        let restored = false;
+        try {
+          const rawDraft = localStorage.getItem(EDIT_DRAFT_KEY);
+          if (rawDraft) {
+            const draft = JSON.parse(rawDraft);
+            if (draft && draft.path === card.path && typeof draft.content === "string" && draft.content !== initVal) {
+              initVal = draft.content;
+              statusText = "草稿已恢复";
+              restored = true;
+            }
+          }
+        } catch (e) { /* ignore */ }
+        appState.editDirty = restored;
+        appState.editSaving = false;
+        appState.editSaveQueued = false;
+        clearTimeout(appState.editTimer);
+        editActions.innerHTML = `
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="edit-save-status" style="font-size:11.5px;color:var(--muted);white-space:nowrap;">${statusText}</span>
+            <button class="edit-btn primary" data-edit-done="1">完成</button>
+          </div>
+        `;
+        scrollEl.innerHTML = `<textarea class="editor-area">${esc(initVal)}</textarea>`;
+        const ta = scrollEl.querySelector(".editor-area");
+        if (ta) {
+          ta.addEventListener("input", () => {
+            try {
+              localStorage.setItem(EDIT_DRAFT_KEY, JSON.stringify({ path: card.path, content: ta.value, ts: Date.now() }));
+            } catch (e) { /* ignore */ }
+            appState.editDirty = true;
+            setEditStatusText("未保存");
+            scheduleAutoSave();
+          });
+        }
+        if (restored) scheduleAutoSave();
+      } else {
+        fadeEl.style.display = "block";
+        editActions.innerHTML = `<button class="edit-btn" data-edit-start="1">编辑</button>`;
+        scrollEl.innerHTML = getCardHtml(card);
+        scrollEl.scrollTop = 0;
+      }
+    }
+
+    function renderProgressSegments() {
+      const total = appState.cards.length;
+      const bar = $("seg-bar");
+      if (!total) { bar.innerHTML = ""; return; }
+      if (total <= 20) {
+        bar.innerHTML = appState.cards.map((_, i) => {
+          const cls = i === appState.idx ? "seg-item active" : i < appState.idx ? "seg-item passed" : "seg-item";
+          return `<span class="${cls}"></span>`;
+        }).join("");
+      } else {
+        const pct = (((appState.idx + 1) / total) * 100).toFixed(1);
+        bar.innerHTML = `<div class="smooth-track"><div class="smooth-fill" style="width:${pct}%"></div></div>`;
+      }
+    }
+
+    function placeSlotResting(el, role) {
+      el.style.transition = "none";
+      if (role === "curr") {
+        el.style.zIndex = "3";
+        el.style.pointerEvents = "auto";
+        el.style.opacity = "1";
+        el.style.transform = "translate3d(0, 0, 0) scale3d(1, 1, 1)";
+      } else {
+        el.style.zIndex = "1";
+        el.style.pointerEvents = "none";
+        el.style.opacity = "0";
+        el.style.transform = "translate3d(0, 8px, 0) scale3d(0.95, 0.95, 1)";
+      }
+    }
+
+    function syncAllThreeSlots(forceRebind = false) {
+      $("scope-label").textContent = appState.scope === "featured" ? "精选卡片" : "全部笔记";
+      renderProgressSegments();
+
+      if (!appState.cards.length) {
+        $("counter-text").textContent = "0 / 0";
+        populateSlot(slotCurr, null, false);
+        placeSlotResting(slotCurr, "curr");
+        placeSlotResting(slotPrev, "back");
+        placeSlotResting(slotNext, "back");
+        return;
+      }
+
+      appState.idx = wrapIdx(appState.idx);
+      $("counter-text").textContent = `${appState.idx + 1} / ${appState.cards.length}`;
+
+      if (forceRebind) {
+        delete slotPrev.dataset.boundKey;
+        delete slotCurr.dataset.boundKey;
+        delete slotNext.dataset.boundKey;
+      }
+
+      populateSlot(slotCurr, appState.cards[appState.idx], appState.editing);
+      placeSlotResting(slotCurr, "curr");
+      placeSlotResting(slotPrev, "back");
+      placeSlotResting(slotNext, "back");
+
+      // 在当前帧绘制后，异步预填充左右相邻卡片到 slotPrev / slotNext，确保后续拖动/点击 0ms 零解析
+      const pIdx = wrapIdx(appState.idx - 1);
+      const nIdx = wrapIdx(appState.idx + 1);
+      requestAnimationFrame(() => {
+        if (pendingFlip) return;
+        populateSlot(slotPrev, appState.cards[pIdx], false);
+        populateSlot(slotNext, appState.cards[nIdx], false);
+      });
+    }
+
+    // 结算正在进行中的动画（可随时打断连点，永不吞点击）
+    function finalizePendingFlip() {
+      if (!pendingFlip) return;
+      const { timer, dir, targetIdx } = pendingFlip;
+      clearTimeout(timer);
+      pendingFlip = null;
+
+      appState.idx = targetIdx;
+      if (dir > 0) {
+        // 向前翻：旧 curr 变 prev，旧 next 变 curr，旧 prev 变 next
+        const oldPrev = slotPrev;
+        slotPrev = slotCurr;
+        slotCurr = slotNext;
+        slotNext = oldPrev;
+      } else {
+        // 向后翻：旧 curr 变 next，旧 prev 变 curr，旧 next 变 prev
+        const oldNext = slotNext;
+        slotNext = slotCurr;
+        slotCurr = slotPrev;
+        slotPrev = oldNext;
+      }
+
+      placeSlotResting(slotCurr, "curr");
+      placeSlotResting(slotPrev, "back");
+      placeSlotResting(slotNext, "back");
+      $("counter-text").textContent = `${appState.idx + 1} / ${appState.cards.length}`;
+      renderProgressSegments();
+
+      // 立即预填新的另一侧邻卡
+      const nextPreIdx = wrapIdx(appState.idx + (dir > 0 ? 1 : -1));
+      const slotToFill = dir > 0 ? slotNext : slotPrev;
+      populateSlot(slotToFill, appState.cards[nextPreIdx], false);
+    }
+
+    // 爽脆可连点的双卡滑出引擎 (185ms)
+    function triggerFlip(delta, fromDrag = false) {
+      if (appState.cards.length <= 1 || appState.editing) return;
+      if (pendingFlip) finalizePendingFlip();
+
+      const dir = delta > 0 ? 1 : -1;
+      const targetIdx = wrapIdx(appState.idx + dir);
+      const targetSlot = dir > 0 ? slotNext : slotPrev;
+      const otherSlot = dir > 0 ? slotPrev : slotNext;
+
+      // 确保目标槽位已就绪（连点极快时可能还未等到上轮 rAF，这里 O(1) 兜底）
+      populateSlot(targetSlot, appState.cards[targetIdx], false);
+      otherSlot.style.transition = "none";
+      otherSlot.style.opacity = "0";
+      otherSlot.style.zIndex = "1";
+
+      targetSlot.style.zIndex = "2";
+      slotCurr.style.zIndex = "3";
+
+      if (!fromDrag) {
+        targetSlot.style.transition = "none";
+        targetSlot.style.opacity = "0.6";
+        targetSlot.style.transform = "translate3d(0, 8px, 0) scale3d(0.95, 0.95, 1)";
+      }
+
+      const startTransition = () => {
+        const outX = dir > 0 ? "-108%" : "108%";
+        const outRot = dir > 0 ? -4 : 4;
+        slotCurr.style.transition = "transform 185ms cubic-bezier(0.2, 0.9, 0.3, 1), opacity 165ms ease";
+        slotCurr.style.transform = `translate3d(${outX}, 0, 0) rotate(${outRot}deg)`;
+        slotCurr.style.opacity = "0";
+
+        targetSlot.style.transition = "transform 185ms cubic-bezier(0.2, 0.9, 0.3, 1), opacity 170ms ease";
+        targetSlot.style.transform = "translate3d(0, 0, 0) scale3d(1, 1, 1)";
+        targetSlot.style.opacity = "1";
+      };
+
+      if (fromDrag) {
+        startTransition();
+      } else {
+        requestAnimationFrame(startTransition);
+      }
+
+      const timer = setTimeout(() => {
+        finalizePendingFlip();
+      }, 190);
+
+      pendingFlip = { timer, dir, targetIdx, targetSlot };
+    }
+
+    // 60fps 触摸跟手与速度甩动（4px 起步，0ms 响应）
+    function bindPhysicsSwipe() {
+      const stage = $("card-stage");
+      let startX = 0, startY = 0, dx = 0, vx = 0;
+      let lastX = 0, lastT = 0;
+      let tracking = false, lockedScroll = false, activeDir = 0, rafId = null;
+
+      function applyDragFrame() {
+        rafId = null;
+        if (!tracking) return;
+        const w = stage.clientWidth || 360;
+        const dir = dx < 0 ? 1 : -1;
+        const targetSlot = dir > 0 ? slotNext : slotPrev;
+        const otherSlot = dir > 0 ? slotPrev : slotNext;
+
+        if (dir !== activeDir) {
+          activeDir = dir;
+          otherSlot.style.transition = "none";
+          otherSlot.style.opacity = "0";
+          otherSlot.style.zIndex = "1";
+          targetSlot.style.zIndex = "2";
+          slotCurr.style.zIndex = "3";
+        }
+
+        const rot = Math.max(-4.5, Math.min(4.5, dx * 0.014));
+        slotCurr.style.transition = "none";
+        slotCurr.style.transform = `translate3d(${dx}px, 0, 0) rotate(${rot}deg)`;
+
+        const p = Math.min(1, Math.abs(dx) / (w * 0.8));
+        const sc = 0.95 + 0.05 * p;
+        const ty = 8 * (1 - p);
+        const op = 0.55 + 0.45 * p;
+        targetSlot.style.transition = "none";
+        targetSlot.style.transform = `translate3d(0, ${ty.toFixed(2)}px, 0) scale3d(${sc.toFixed(4)}, ${sc.toFixed(4)}, 1)`;
+        targetSlot.style.opacity = op.toFixed(3);
+      }
+
+      stage.addEventListener("touchstart", (e) => {
+        if (appState.editing || appState.cards.length <= 1 || e.touches.length !== 1) return;
+        if (pendingFlip) finalizePendingFlip();
+        startX = lastX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        lastT = performance.now();
+        dx = 0; vx = 0; activeDir = 0;
+        tracking = true;
+        lockedScroll = false;
+      }, { passive: true });
+
+      stage.addEventListener("touchmove", (e) => {
+        if (!tracking || lockedScroll) return;
+        const now = performance.now();
+        const curX = e.touches[0].clientX;
+        const curY = e.touches[0].clientY;
+        const diffX = curX - startX;
+        const diffY = curY - startY;
+
+        if (Math.abs(diffY) > Math.abs(diffX) * 1.15 && Math.abs(diffX) < 10) {
+          lockedScroll = true;
+          return;
+        }
+        if (Math.abs(diffX) > 4) {
+          const dt = Math.max(1, now - lastT);
+          vx = (curX - lastX) / dt;
+          lastX = curX;
+          lastT = now;
+          dx = diffX;
+          if (!rafId) rafId = requestAnimationFrame(applyDragFrame);
+        }
+      }, { passive: true });
+
+      stage.addEventListener("touchend", () => {
+        if (!tracking) return;
+        tracking = false;
+        if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+        if (!activeDir || Math.abs(dx) <= 4) return;
+
+        const w = stage.clientWidth || 360;
+        const shouldFlip = Math.abs(dx) > w * 0.22 || (Math.abs(vx) > 0.32 && Math.abs(dx) > 18);
+
+        if (shouldFlip) {
+          triggerFlip(dx < 0 ? 1 : -1, true);
+        } else {
+          const targetSlot = activeDir > 0 ? slotNext : slotPrev;
+          slotCurr.style.transition = "transform 220ms cubic-bezier(0.2, 1.12, 0.36, 1)";
+          slotCurr.style.transform = "translate3d(0, 0, 0) rotate(0deg)";
+          targetSlot.style.transition = "transform 200ms ease, opacity 180ms ease";
+          targetSlot.style.transform = "translate3d(0, 8px, 0) scale3d(0.95, 0.95, 1)";
+          targetSlot.style.opacity = "0";
+        }
+      });
+    }
+
+    function bindSheetPullClose() {
+      const shell = document.querySelector(".app-shell");
+      document.querySelectorAll(".sheet-backdrop").forEach(backdrop => {
+        const sheet = backdrop.querySelector(".sheet");
+        const zone = backdrop.querySelector(".sheet-drag-zone");
+        if (!sheet || !zone) return;
+        let startY = 0, dy = 0, dragging = false;
+
+        zone.addEventListener("touchstart", (e) => {
+          if (e.touches.length !== 1) return;
+          startY = e.touches[0].clientY; dy = 0; dragging = true;
+          sheet.style.transition = "none";
+          if (shell) shell.style.transition = "none";
+        }, { passive: true });
+
+        zone.addEventListener("touchmove", (e) => {
+          if (!dragging) return;
+          dy = Math.max(0, e.touches[0].clientY - startY);
+          sheet.style.transform = `translate3d(0, ${dy}px, 0)`;
+          if (shell) {
+            const prog = Math.min(1, dy / 280);
+            const sc = 0.955 + 0.045 * prog;
+            const ty = 6 * (1 - prog);
+            shell.style.transform = `scale3d(${sc.toFixed(4)}, ${sc.toFixed(4)}, 1) translate3d(0, ${ty.toFixed(2)}px, 0)`;
+          }
+        }, { passive: true });
+
+        zone.addEventListener("touchend", () => {
+          if (!dragging) return;
+          dragging = false;
+          sheet.style.transition = "";
+          sheet.style.transform = "";
+          if (shell) {
+            shell.style.transition = "";
+            shell.style.transform = "";
+          }
+          if (dy > 85) closeSheet(backdrop.id);
+        });
+      });
+    }
+
+    function rebuildCardsForScope(keepPath = null) {
+      if (appState.scope === "featured") {
+        const picked = appState.allNotes.filter(
+          n => FEATURED_SET.has(n.folder) && !n.title.startsWith("00_更新日志")
+        );
+        picked.sort((a, b) => {
+          const ra = FEATURED_RANK[a.folder] ?? 9;
+          const rb = FEATURED_RANK[b.folder] ?? 9;
+          if (ra !== rb) return ra - rb;
+          return (b.updated || "").localeCompare(a.updated || "");
+        });
+        appState.cards = picked.length ? picked : [...appState.allNotes];
+      } else {
+        appState.cards = [...appState.allNotes];
+      }
+
+      if (keepPath) {
+        const foundIdx = appState.cards.findIndex(c => c.path === keepPath);
+        appState.idx = foundIdx >= 0 ? foundIdx : 0;
+      } else {
+        appState.idx = 0;
+      }
+      appState.editing = false;
+      syncAllThreeSlots(true);
+    }
+
+    function saveLocalCache(notes) {
+      try {
+        const slim = notes.map(n => ({
+          id: n.id, path: n.path, title: n.title, folder: n.folder,
+          status: n.status, permanent: n.permanent, source: n.source,
+          updated: n.updated, updated_short: n.updated_short, etag: n.etag,
+          excerpt: n.excerpt, body: n.body, raw: n.raw
+        }));
+        localStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), notes: slim }));
+      } catch (e) { /* ignore quota */ }
+    }
+
+    function schedulePreRenderSheets() {
+      appState.searchRendered = false;
+      appState.baseRendered = false;
+      if (typeof graphView !== "undefined") graphView.markDirty();
+      const runIdle = window.requestIdleCallback || ((fn) => setTimeout(fn, 60));
+      runIdle(() => {
+        if (!appState.searchRendered) runSearch();
+        if (!appState.baseRendered) runBase();
+      });
+    }
+
+    function computeFingerprint(notes) {
+      return notes.map(n => `${n.path}:${n.etag}`).sort().join("|");
+    }
+
+    function loadFromLocalCache() {
+      try {
+        const raw = localStorage.getItem(CACHE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.notes) && parsed.notes.length) {
+          appState.allNotes = parsed.notes;
+          appState.notesFingerprint = computeFingerprint(parsed.notes);
+          rebuildCardsForScope();
+          schedulePreRenderSheets();
+          return true;
+        }
+      } catch (e) { /* ignore */ }
+      return false;
+    }
+
+    async function syncAllFromServer(keepPath = null, showFeedback = false, silentDiff = false) {
+      const res = await fetch("/api/cards?scope=all");
+      const data = await res.json();
+      const fresh = data.cards || [];
+      const nextFp = computeFingerprint(fresh);
+      if (silentDiff && nextFp === appState.notesFingerprint) {
+        return;
+      }
+      appState.notesFingerprint = nextFp;
+      appState.allNotes = fresh;
+      saveLocalCache(fresh);
+      rebuildCardsForScope(keepPath);
+      schedulePreRenderSheets();
+      if (showFeedback) showToast(silentDiff ? "已自动同步最新笔记" : "已同步最新笔记");
+    }
+
+    async function autoSyncIfNeeded(forceToastOnChange = true) {
+      if (appState.editing || document.visibilityState !== "visible") return;
+      if (Date.now() - appState.lastAutoSyncAt < 20000) return;
+      appState.lastAutoSyncAt = Date.now();
+      try {
+        await fetch("/api/refresh", { method: "POST" });
+        const cur = appState.cards[appState.idx];
+        await syncAllFromServer(cur ? cur.path : null, forceToastOnChange, true);
+      } catch (e) { /* ignore silent auto-sync error */ }
+    }
+
+    async function openNoteByPath(path) {
+      if (pendingFlip) finalizePendingFlip();
+      let i = appState.cards.findIndex(c => c.path === path);
+      if (i >= 0) {
+        appState.idx = i;
+        appState.editing = false;
+        syncAllThreeSlots(false);
+        return;
+      }
+      const inAll = appState.allNotes.find(c => c.path === path);
+      if (inAll) {
+        appState.cards.unshift(inAll);
+        appState.idx = 0;
+        appState.editing = false;
+        syncAllThreeSlots(true);
+        return;
+      }
+      const res = await fetch(`/api/note?path=${encodeURIComponent(path)}`);
+      if (!res.ok) { showToast("没有找到这篇笔记"); return; }
+      const note = await res.json();
+      appState.cards.unshift(note);
+      appState.idx = 0;
+      appState.editing = false;
+      syncAllThreeSlots(true);
+    }
+
+    async function openByTitle(title) {
+      const clean = (title || "").split("|")[0].split("#")[0].trim().toLowerCase();
+      if (!clean) return;
+      const base = clean.split("/").pop().replace(/\.md$/, "");
+      let hit = appState.cards.find(c => c.title.toLowerCase() === clean)
+        || appState.allNotes.find(c => c.title.toLowerCase() === clean)
+        || appState.allNotes.find(c => c.path.toLowerCase() === clean || c.path.toLowerCase() === `${clean}.md`)
+        || appState.allNotes.find(c => c.title.toLowerCase() === base);
+      if (hit) { await openNoteByPath(hit.path); return; }
+      showToast(`未找到「${title}」`);
+    }
+
+    function setEditStatusText(msg) {
+      const el = slotCurr ? slotCurr.querySelector(".edit-save-status") : null;
+      if (el) el.textContent = msg;
+    }
+
+    function scheduleAutoSave() {
+      clearTimeout(appState.editTimer);
+      appState.editTimer = setTimeout(() => runEditAutoSave(false), 2000);
+    }
+
+    async function runEditAutoSave(exitAfterSave = false) {
+      if (!appState.editing) return;
+      if (appState.editSaving) {
+        appState.editSaveQueued = true;
+        if (exitAfterSave) appState.exitAfterSave = true;
+        return;
+      }
+      clearTimeout(appState.editTimer);
+      appState.exitAfterSave = Boolean(exitAfterSave);
+      if (!appState.editDirty) {
+        if (appState.exitAfterSave) {
+          appState.exitAfterSave = false;
+          appState.editing = false;
+          syncAllThreeSlots(true);
+        }
+        return;
+      }
+
+      const card = appState.cards[appState.idx];
+      const ta = slotCurr.querySelector(".editor-area");
+      if (!card || !ta) return;
+      const contentToSave = ta.value;
+
+      appState.editSaving = true;
+      setEditStatusText("保存中…");
+      let shouldFlush = false;
+
+      try {
+        const res = await fetch("/api/note", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ path: card.path, content: contentToSave, expected_etag: card.etag })
+        });
+        const data = await res.json();
+        if (res.status === 409) {
+          setEditStatusText("电脑端有更新，请刷新");
+          showToast(data.detail || "电脑端有更新，请先刷新");
+          appState.exitAfterSave = false;
+          return;
+        }
+        if (!res.ok) {
+          setEditStatusText("保存失败，草稿已留存");
+          showToast(data.detail || "保存失败，草稿已留存");
+          appState.exitAfterSave = false;
+          return;
+        }
+        const updated = data.note;
+        appState.cards[appState.idx] = updated;
+        const ai = appState.allNotes.findIndex(x => x.path === updated.path);
+        if (ai >= 0) appState.allNotes[ai] = updated;
+        appState.notesFingerprint = computeFingerprint(appState.allNotes);
+        saveLocalCache(appState.allNotes);
+        slotCurr.dataset.boundKey = `${updated.path}|${updated.etag}|1`;
+        const dateEl = slotCurr.querySelector(".slot-date");
+        if (dateEl) dateEl.textContent = formatShortDate(updated.updated);
+
+        if (ta.value === contentToSave) {
+          appState.editDirty = false;
+          try { localStorage.removeItem(EDIT_DRAFT_KEY); } catch (e) { /* ignore */ }
+          setEditStatusText("已自动保存");
+        } else {
+          appState.editSaveQueued = true;
+        }
+
+        if (appState.exitAfterSave && !appState.editSaveQueued) {
+          appState.exitAfterSave = false;
+          appState.editing = false;
+          syncAllThreeSlots(true);
+          schedulePreRenderSheets();
+          showToast("已保存并同步");
+        }
+      } catch (e) {
+        setEditStatusText("保存失败，草稿已留存");
+        showToast("网络异常，草稿已留存在本地");
+        appState.exitAfterSave = false;
+      } finally {
+        appState.editSaving = false;
+        if (appState.editSaveQueued) {
+          appState.editSaveQueued = false;
+          shouldFlush = true;
+        }
+      }
+
+      if (shouldFlush) {
+        await runEditAutoSave(appState.exitAfterSave);
+      }
+    }
+
+    function flushEditOnLeave() {
+      if (!appState.editing || !appState.editDirty) return;
+      const card = appState.cards[appState.idx];
+      const ta = slotCurr ? slotCurr.querySelector(".editor-area") : null;
+      if (!card || !ta) return;
+      try {
+        localStorage.setItem(EDIT_DRAFT_KEY, JSON.stringify({ path: card.path, content: ta.value, ts: Date.now() }));
+      } catch (e) { /* ignore */ }
+      try {
+        fetch("/api/note", {
+          method: "PUT",
+          keepalive: true,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ path: card.path, content: ta.value, expected_etag: card.etag })
+        });
+      } catch (e) { /* ignore */ }
+    }
+
+    // 0ms 纯内存本地搜索（不再每次弹抽屉发公网请求）
+    function runSearch() {
+      const q = $("search-input").value.trim().toLowerCase();
+      const cat = appState.searchCat;
+      const hits = [];
+
+      for (const n of appState.allNotes) {
+        if (cat === "观点原则" && n.folder !== "1_我的观点与原则") continue;
+        if (cat === "好比喻" && n.folder !== "2_现成话与好比喻") continue;
+        if (cat === "收件箱" && n.folder !== "0_收件箱") continue;
+        if (cat === "旧库归档" && n.folder !== "90_旧库归档") continue;
+
+        const tl = (n.title || "").toLowerCase();
+        const bl = (n.body || "").toLowerCase();
+        if (q) {
+          const th = tl.includes(q);
+          const bh = bl.includes(q);
+          if (!th && !bh) continue;
+          const score = (tl === q ? 20 : 0) + (th ? 10 : 0) + (FEATURED_SET.has(n.folder) ? 2 : 0) + (bh ? 1 : 0);
+          hits.push({ score, n });
+        } else {
+          const score = FEATURED_SET.has(n.folder) ? 2 : 0;
+          hits.push({ score, n });
+        }
+      }
+
+      hits.sort((a, b) => (b.score - a.score) || (b.n.updated || "").localeCompare(a.n.updated || ""));
+      const box = $("search-results");
+      if (!hits.length) {
+        box.innerHTML = `<div style="color:var(--muted);text-align:center;padding:32px 0;font-size:13px;">没有匹配的笔记</div>`;
+        appState.searchRendered = true;
+        return;
+      }
+      const limit = q ? 40 : 20;
+      box.innerHTML = hits.slice(0, limit).map(({ n: item }) => {
+        const tp = splitTitle(item.title);
+        return `
+          <button class="hit-item" data-pick-path="${esc(item.path)}">
+            <div class="hit-title">
+              <span>${esc(tp.main)}</span>
+              <span class="hit-badge">${esc(item.status)}</span>
+            </div>
+            <div class="hit-excerpt">${esc(item.excerpt || cleanFolder(item.folder))}</div>
+          </button>
+        `;
+      }).join("");
+      appState.searchRendered = true;
+    }
+
+    // 0ms 纯内存判断总表
+    function runBase() {
+      const allRows = appState.allNotes.filter(n => n.folder === "1_我的观点与原则");
+      const statuses = Array.from(new Set(allRows.map(r => r.status).filter(Boolean))).sort();
+      const allStatuses = ["全部", ...statuses];
+      if (!allStatuses.includes(appState.baseStatus)) appState.baseStatus = "全部";
+      $("base-filters").innerHTML = allStatuses.map(st => `
+        <button class="seg-tab ${appState.baseStatus === st ? 'active' : ''}" data-status="${esc(st)}">${esc(st)}</button>
+      `).join("");
+
+      const rows = appState.baseStatus === "全部" ? allRows : allRows.filter(r => r.status === appState.baseStatus);
+      const box = $("base-results");
+      if (!rows.length) {
+        box.innerHTML = `<div style="color:var(--muted);text-align:center;padding:32px 0;font-size:13px;">暂无条目</div>`;
+        appState.baseRendered = true;
+        return;
+      }
+      box.innerHTML = rows.map(item => {
+        const tp = splitTitle(item.title);
+        return `
+          <button class="hit-item" data-pick-path="${esc(item.path)}">
+            <div class="hit-title">
+              <span>${esc(tp.main)}</span>
+              <span class="hit-badge">${esc(item.status)}</span>
+            </div>
+            <div class="hit-excerpt">常驻：${esc(item.permanent)}${item.source ? ` · 来源：${esc(item.source)}` : ""} · ${esc(formatShortDate(item.updated))}</div>
+          </button>
+        `;
+      }).join("");
+      appState.baseRendered = true;
+    }
+
+    function updateBodySheetState() {
+      const anyOpen = document.querySelector(".sheet-backdrop.open");
+      document.body.classList.toggle("sheet-open", Boolean(anyOpen));
+    }
+    function openSheet(id) {
+      $(id).classList.add("open");
+      updateBodySheetState();
+    }
+    function closeSheet(id) {
+      $(id).classList.remove("open");
+      updateBodySheetState();
+      if (id === "sheet-graph" && typeof graphView !== "undefined") {
+        graphView.stop();
+      }
+    }
+    function openImgModal(src) { $("img-modal-pic").src = src; $("img-modal").classList.add("open"); }
+
+    // ================= 笔记链接星图引擎（纯原生 Canvas 2D 力导向） =================
+    const graphView = (() => {
+      const DARK_STYLES = new Set(["obsidian-own", "warm-dark", "pine-dark", "oled-dark"]);
+      const FOLDER_COLORS_LIGHT = {
+        "1_我的观点与原则": "#007AFF",
+        "2_现成话与好比喻": "#10B981",
+        "0_收件箱": "#F97316",
+        "根目录": "#8B5CF6",
+        "90_旧库归档": "#94A3B8"
+      };
+      const FOLDER_COLORS_DARK = {
+        "1_我的观点与原则": "#38BDF8",
+        "2_现成话与好比喻": "#34D399",
+        "0_收件箱": "#FB923C",
+        "根目录": "#A78BFA",
+        "90_旧库归档": "#64748B"
+      };
+      const LEGEND_KEYS = [
+        ["根目录", "总览"],
+        ["1_我的观点与原则", "观点原则"],
+        ["2_现成话与好比喻", "好比喻"],
+        ["0_收件箱", "收件箱"],
+        ["90_旧库归档", "归档"]
+      ];
+
+      let mode = "linked"; // linked | all | local
+      let dirty = true;
+      let fullCache = null; // { nodesByPath, allNodes, allEdges, adj }
+      let nodes = [];
+      let edges = [];
+      let nodeMap = new Map();
+      let adjMap = new Map();
+      let selectedId = null;
+      let currentNotePath = null;
+
+      let cam = { x: 0, y: 0, scale: 1 };
+      let rafId = null;
+      let running = false;
+      let simAlpha = 0;
+      let width = 340, height = 480, dpr = 1;
+      let bound = false;
+
+      // 交互状态
+      let dragNode = null;
+      let panning = false;
+      let pointerDownPos = null;
+      let lastPointerPos = null;
+      let movedDist = 0;
+      let pinchStartDist = 0;
+      let pinchStartScale = 1;
+      let pinchWorldCenter = null;
+
+      const isDark = () => DARK_STYLES.has(appState.style);
+      const colorForFolder = (folder) => {
+        const pal = isDark() ? FOLDER_COLORS_DARK : FOLDER_COLORS_LIGHT;
+        return pal[folder] || pal["90_旧库归档"];
+      };
+
+      function buildFullGraph(notesList) {
+        const byTitle = new Map();
+        const byPath = new Map();
+        const nodesByPath = new Map();
+        const adj = new Map();
+
+        for (const n of notesList) {
+          byTitle.set((n.title || "").toLowerCase(), n.path);
+          byPath.set((n.path || "").toLowerCase(), n.path);
+          const tp = splitTitle(n.title);
+          nodesByPath.set(n.path, {
+            id: n.path,
+            path: n.path,
+            title: tp.main || n.title,
+            rawTitle: n.title,
+            folder: n.folder || "根目录",
+            cleanFolder: cleanFolder(n.folder),
+            excerpt: n.excerpt || "",
+            status: n.status || "",
+            inDeg: 0,
+            outDeg: 0,
+            degree: 0
+          });
+          adj.set(n.path, new Set());
+        }
+
+        const edgeSet = new Set();
+        const allEdges = [];
+        const wlRe = /\[\[([^\]]+)\]\]/g;
+
+        for (const n of notesList) {
+          const body = n.body || "";
+          wlRe.lastIndex = 0;
+          let m;
+          while ((m = wlRe.exec(body)) !== null) {
+            if (m.index > 0 && body[m.index - 1] === "!") continue;
+            const rawTarget = m[1].split("|")[0].split("#")[0].trim();
+            if (!rawTarget) continue;
+            const key = rawTarget.toLowerCase();
+            let target = byTitle.get(key) || byPath.get(`${key}.md`) || byPath.get(key);
+            if (!target) {
+              const base = key.split("/").pop().replace(/\.md$/, "");
+              target = byTitle.get(base);
+            }
+            if (!target || target === n.path) continue;
+            const ek = `${n.path}=>${target}`;
+            if (edgeSet.has(ek)) continue;
+            edgeSet.add(ek);
+            allEdges.push({ source: n.path, target });
+            const srcNode = nodesByPath.get(n.path);
+            const tgtNode = nodesByPath.get(target);
+            if (srcNode && tgtNode) {
+              srcNode.outDeg += 1;
+              tgtNode.inDeg += 1;
+              srcNode.degree += 1;
+              tgtNode.degree += 1;
+              adj.get(n.path).add(target);
+              adj.get(target).add(n.path);
+            }
+          }
+        }
+
+        return {
+          nodesByPath,
+          allNodes: Array.from(nodesByPath.values()),
+          allEdges,
+          adj
+        };
+      }
+
+      function renderLegend() {
+        const box = $("graph-legend");
+        if (!box) return;
+        const present = new Set(nodes.map(n => n.folder));
+        const items = LEGEND_KEYS.filter(([k]) => present.has(k));
+        box.innerHTML = items.map(([k, label]) => `
+          <span class="graph-legend-item">
+            <span class="graph-legend-dot" style="background:${colorForFolder(k)};"></span>
+            <span>${label}</span>
+          </span>
+        `).join("");
+      }
+
+      function updatePreviewCard() {
+        const card = $("graph-preview-card");
+        if (!card) return;
+        const nd = selectedId ? nodeMap.get(selectedId) : null;
+        if (!nd) {
+          card.classList.remove("show");
+          return;
+        }
+        $("gp-dot").style.background = colorForFolder(nd.folder);
+        $("gp-folder").textContent = nd.cleanFolder;
+        $("gp-deg").textContent = `· ${nd.outDeg} 出链 / ${nd.inDeg} 入链`;
+        $("gp-title").textContent = nd.title;
+        $("gp-excerpt").textContent = nd.excerpt || nd.path;
+        card.classList.add("show");
+      }
+
+      function prepareSubgraph() {
+        if (dirty || !fullCache) {
+          fullCache = buildFullGraph(appState.allNotes || []);
+          dirty = false;
+        }
+        const cur = appState.cards[appState.idx];
+        currentNotePath = cur ? cur.path : null;
+
+        let pickedIds = new Set();
+        const emptyHint = $("graph-empty-hint");
+        const emptyText = $("graph-empty-text");
+        emptyHint.classList.remove("show");
+
+        if (mode === "linked") {
+          for (const n of fullCache.allNodes) {
+            if (n.degree > 0) pickedIds.add(n.id);
+          }
+          if (!pickedIds.size) {
+            emptyText.textContent = "目前笔记库里还没有 [[双链]]，试试切到「全库星图」";
+            emptyHint.classList.add("show");
+          }
+        } else if (mode === "all") {
+          for (const n of fullCache.allNodes) pickedIds.add(n.id);
+        } else {
+          // local: 当前卡片 + 1跳 + 2跳邻居
+          if (currentNotePath && fullCache.nodesByPath.has(currentNotePath)) {
+            pickedIds.add(currentNotePath);
+            const hop1 = fullCache.adj.get(currentNotePath) || new Set();
+            for (const id1 of hop1) {
+              pickedIds.add(id1);
+              const hop2 = fullCache.adj.get(id1) || new Set();
+              for (const id2 of hop2) pickedIds.add(id2);
+            }
+            if (pickedIds.size <= 1) {
+              const curNode = fullCache.nodesByPath.get(currentNotePath);
+              emptyText.textContent = `「${curNode ? curNode.title : "当前笔记"}」暂无双向链接`;
+              emptyHint.classList.add("show");
+            }
+          } else {
+            emptyText.textContent = "暂无选中的当前笔记";
+            emptyHint.classList.add("show");
+          }
+        }
+
+        const subNodesRaw = fullCache.allNodes
+          .filter(n => pickedIds.has(n.id))
+          .sort((a, b) => b.degree - a.degree);
+
+        // 确定性黄金角螺旋初始化，枢纽在中心、孤点在外圈
+        const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+        const baseStep = mode === "all" ? 26 : 36;
+        nodes = subNodesRaw.map((n, i) => {
+          const rad = n.id === currentNotePath && mode === "local"
+            ? 0
+            : Math.sqrt(i + 0.5) * baseStep;
+          const ang = i * goldenAngle;
+          return {
+            ...n,
+            r: 4.5 + Math.min(11, Math.sqrt(n.degree) * 2.45),
+            x: Math.cos(ang) * rad,
+            y: Math.sin(ang) * rad,
+            vx: 0,
+            vy: 0
+          };
+        });
+
+        nodeMap = new Map(nodes.map(n => [n.id, n]));
+        adjMap = new Map(nodes.map(n => [n.id, new Set()]));
+        edges = [];
+        for (const e of fullCache.allEdges) {
+          const s = nodeMap.get(e.source);
+          const t = nodeMap.get(e.target);
+          if (s && t) {
+            edges.push({ source: s, target: t });
+            adjMap.get(s.id).add(t.id);
+            adjMap.get(t.id).add(s.id);
+          }
+        }
+
+        if (selectedId && !nodeMap.has(selectedId)) selectedId = null;
+        if (mode === "local" && currentNotePath && nodeMap.has(currentNotePath)) {
+          selectedId = currentNotePath;
+        }
+
+        $("graph-stats").textContent = `${nodes.length} 节点 · ${edges.length} 连线`;
+        renderLegend();
+        updatePreviewCard();
+
+        // 同步预热 115 步，打开瞬间星座就成型
+        simAlpha = 1.0;
+        const warmupSteps = nodes.length > 100 ? 95 : 125;
+        for (let k = 0; k < warmupSteps; k++) {
+          stepPhysics(0.85);
+        }
+        simAlpha = 0.25;
+        fitToView();
+      }
+
+      function stepPhysics(damping = 0.84) {
+        const nCount = nodes.length;
+        if (nCount <= 1) return 0;
+        const repulsion = mode === "all" ? 1350 : 2100;
+        const springLen = mode === "all" ? 72 : 84;
+        const springK = 0.042;
+        const gravity = mode === "all" ? 0.014 : 0.018;
+
+        // 1. 节点斥力
+        for (let i = 0; i < nCount; i++) {
+          const a = nodes[i];
+          for (let j = i + 1; j < nCount; j++) {
+            const b = nodes[j];
+            let dx = b.x - a.x;
+            let dy = b.y - a.y;
+            let d2 = dx * dx + dy * dy + 16;
+            if (d2 > 90000) continue; // 远距截断提速
+            const dist = Math.sqrt(d2);
+            const f = (repulsion / d2) * simAlpha;
+            const fx = (dx / dist) * f;
+            const fy = (dy / dist) * f;
+            a.vx -= fx; a.vy -= fy;
+            b.vx += fx; b.vy += fy;
+          }
+        }
+
+        // 2. 连线弹簧引力
+        for (let i = 0; i < edges.length; i++) {
+          const { source: a, target: b } = edges[i];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const dist = Math.sqrt(dx * dx + dy * dy) || 0.01;
+          const diff = dist - springLen;
+          const f = diff * springK * simAlpha;
+          const fx = (dx / dist) * f;
+          const fy = (dy / dist) * f;
+          a.vx += fx; a.vy += fy;
+          b.vx -= fx; b.vy -= fy;
+        }
+
+        // 3. 中心向心力 + 积分
+        let energy = 0;
+        for (let i = 0; i < nCount; i++) {
+          const n = nodes[i];
+          if (dragNode === n) {
+            n.vx = 0; n.vy = 0;
+            continue;
+          }
+          const g = n.degree === 0 ? gravity * 0.55 : gravity;
+          n.vx -= n.x * g * simAlpha;
+          n.vy -= n.y * g * simAlpha;
+          n.vx *= damping;
+          n.vy *= damping;
+          // 限速防爆飞
+          const sp = Math.hypot(n.vx, n.vy);
+          if (sp > 24) {
+            n.vx = (n.vx / sp) * 24;
+            n.vy = (n.vy / sp) * 24;
+          }
+          n.x += n.vx;
+          n.y += n.vy;
+          energy += Math.abs(n.vx) + Math.abs(n.vy);
+        }
+        return energy / nCount;
+      }
+
+      function resizeCanvas() {
+        const stage = $("graph-stage");
+        const canvas = $("graph-canvas");
+        if (!stage || !canvas) return;
+        const rect = stage.getBoundingClientRect();
+        width = Math.max(200, Math.floor(rect.width));
+        height = Math.max(200, Math.floor(rect.height));
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+      }
+
+      function fitToView() {
+        if (!nodes.length) {
+          cam = { x: 0, y: 0, scale: 1 };
+          return;
+        }
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const n of nodes) {
+          if (n.x - n.r < minX) minX = n.x - n.r;
+          if (n.x + n.r > maxX) maxX = n.x + n.r;
+          if (n.y - n.r < minY) minY = n.y - n.r;
+          if (n.y + n.r > maxY) maxY = n.y + n.r;
+        }
+        const bw = Math.max(80, maxX - minX);
+        const bh = Math.max(80, maxY - minY);
+        const padX = 78, padY = 104;
+        const s = Math.min((width - padX) / bw, (height - padY) / bh, 1.55);
+        cam.scale = Math.max(0.28, Math.min(1.6, s));
+        cam.x = (minX + maxX) / 2;
+        cam.y = (minY + maxY) / 2;
+      }
+
+      function worldToScreen(wx, wy) {
+        return {
+          x: (wx - cam.x) * cam.scale + width / 2,
+          y: (wy - cam.y) * cam.scale + height / 2
+        };
+      }
+
+      function screenToWorld(sx, sy) {
+        return {
+          x: (sx - width / 2) / cam.scale + cam.x,
+          y: (sy - height / 2) / cam.scale + cam.y
+        };
+      }
+
+      function hitTest(sx, sy) {
+        const w = screenToWorld(sx, sy);
+        const extra = 12 / cam.scale;
+        let best = null, bestDist = Infinity;
+        for (let i = nodes.length - 1; i >= 0; i--) {
+          const n = nodes[i];
+          const d = Math.hypot(w.x - n.x, w.y - n.y);
+          if (d <= n.r + extra && d < bestDist) {
+            best = n;
+            bestDist = d;
+          }
+        }
+        return best;
+      }
+
+      function draw() {
+        const canvas = $("graph-canvas");
+        if (!canvas) return;
+        const ctx = canvas.getContext("2d");
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        const dark = isDark();
+        const cs = getComputedStyle(document.documentElement);
+        const inkColor = cs.getPropertyValue("--ink").trim() || (dark ? "#F3F4F6" : "#111827");
+        const mutedColor = cs.getPropertyValue("--muted").trim() || "#868E9B";
+        const accentColor = cs.getPropertyValue("--accent").trim() || "#007AFF";
+
+        // 1. 清空画布 + 柔和星雾背景
+        ctx.clearRect(0, 0, width, height);
+        if (dark) {
+          const grd = ctx.createRadialGradient(width * 0.5, height * 0.45, 20, width * 0.5, height * 0.5, Math.max(width, height) * 0.72);
+          grd.addColorStop(0, "rgba(120, 160, 220, 0.06)");
+          grd.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = grd;
+          ctx.fillRect(0, 0, width, height);
+        }
+
+        const selNeighbors = selectedId ? (adjMap.get(selectedId) || new Set()) : null;
+        const hasSelection = Boolean(selectedId && nodeMap.has(selectedId));
+
+        // 2. 绘制连线
+        for (let i = 0; i < edges.length; i++) {
+          const { source: a, target: b } = edges[i];
+          const pa = worldToScreen(a.x, a.y);
+          const pb = worldToScreen(b.x, b.y);
+          const isLit = hasSelection && (a.id === selectedId || b.id === selectedId);
+
+          ctx.beginPath();
+          ctx.moveTo(pa.x, pa.y);
+          ctx.lineTo(pb.x, pb.y);
+          if (isLit) {
+            ctx.strokeStyle = accentColor;
+            ctx.globalAlpha = dark ? 0.85 : 0.75;
+            ctx.lineWidth = 1.8;
+          } else {
+            ctx.strokeStyle = dark ? "#94A3B8" : "#64748B";
+            ctx.globalAlpha = hasSelection ? 0.09 : (dark ? 0.28 : 0.24);
+            ctx.lineWidth = 1.05;
+          }
+          ctx.stroke();
+
+          // 高亮连线画精致方向小箭头
+          if (isLit) {
+            const ang = Math.atan2(pb.y - pa.y, pb.x - pa.x);
+            const targetR = b.r * cam.scale + 4;
+            const ax = pb.x - Math.cos(ang) * targetR;
+            const ay = pb.y - Math.sin(ang) * targetR;
+            const headLen = 6;
+            ctx.beginPath();
+            ctx.moveTo(ax, ay);
+            ctx.lineTo(ax - headLen * Math.cos(ang - 0.42), ay - headLen * Math.sin(ang - 0.42));
+            ctx.lineTo(ax - headLen * Math.cos(ang + 0.42), ay - headLen * Math.sin(ang + 0.42));
+            ctx.closePath();
+            ctx.fillStyle = accentColor;
+            ctx.fill();
+          }
+        }
+
+        // 3. 绘制节点（星点 + 光晕）
+        for (let i = 0; i < nodes.length; i++) {
+          const n = nodes[i];
+          const p = worldToScreen(n.x, n.y);
+          if (p.x < -30 || p.x > width + 30 || p.y < -30 || p.y > height + 30) continue;
+
+          const isSel = n.id === selectedId;
+          const isAdj = hasSelection && selNeighbors.has(n.id);
+          const isCurrent = n.id === currentNotePath;
+          const alpha = !hasSelection ? 1 : (isSel || isAdj ? 1 : 0.18);
+          const col = colorForFolder(n.folder);
+          const sr = Math.max(3.2, n.r * cam.scale);
+
+          ctx.globalAlpha = alpha;
+
+          // 选中或当前阅读卡片的星环光晕
+          if (isSel || isCurrent || (dark && n.degree >= 4 && alpha > 0.5)) {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, sr + (isSel ? 7 : 4.5), 0, Math.PI * 2);
+            ctx.fillStyle = isSel ? accentColor : col;
+            ctx.globalAlpha = isSel ? 0.24 : (isCurrent ? 0.18 : 0.12);
+            ctx.fill();
+            ctx.globalAlpha = alpha;
+          }
+
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, sr, 0, Math.PI * 2);
+          ctx.fillStyle = col;
+          ctx.fill();
+
+          if (isSel || isCurrent) {
+            ctx.lineWidth = isSel ? 2.2 : 1.5;
+            ctx.strokeStyle = isSel ? (dark ? "#FFFFFF" : "#111827") : accentColor;
+            ctx.stroke();
+          }
+        }
+
+        // 4. 智能标签绘制（带碰撞去重，避免糊字）
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        const placedBoxes = [];
+        const labelCandidates = [...nodes].sort((a, b) => {
+          const pa = (a.id === selectedId ? 1000 : 0) + (hasSelection && selNeighbors.has(a.id) ? 500 : 0) + (a.id === currentNotePath ? 300 : 0) + a.degree;
+          const pb = (b.id === selectedId ? 1000 : 0) + (hasSelection && selNeighbors.has(b.id) ? 500 : 0) + (b.id === currentNotePath ? 300 : 0) + b.degree;
+          return pb - pa;
+        });
+
+        for (let i = 0; i < labelCandidates.length; i++) {
+          const n = labelCandidates[i];
+          const isSel = n.id === selectedId;
+          const isAdj = hasSelection && selNeighbors.has(n.id);
+          const isCurrent = n.id === currentNotePath;
+
+          // 决定该节点在当前缩放倍率下是否显示标签
+          let showLabel = isSel || isAdj || isCurrent;
+          if (!showLabel && !hasSelection) {
+            if (mode === "linked") {
+              showLabel = n.degree >= 2 || cam.scale >= 0.95;
+            } else if (mode === "local") {
+              showLabel = true;
+            } else {
+              showLabel = n.degree >= 3 || (n.degree >= 1 && cam.scale >= 0.95) || cam.scale >= 1.35;
+            }
+          }
+          if (!showLabel) continue;
+
+          const p = worldToScreen(n.x, n.y);
+          if (p.x < 12 || p.x > width - 12 || p.y < 12 || p.y > height - 24) continue;
+
+          const txt = n.title.length > 12 ? n.title.slice(0, 11) + "…" : n.title;
+          const fontSize = isSel ? 12.5 : 11;
+          ctx.font = `${isSel ? 700 : 500} ${fontSize}px "Sarasa Gothic SC", -apple-system, sans-serif`;
+          const tw = ctx.measureText(txt).width;
+          const sr = Math.max(3.2, n.r * cam.scale);
+          const clampedX = Math.max(tw / 2 + 8, Math.min(width - tw / 2 - 8, p.x));
+          const lx = clampedX - tw / 2 - 4;
+          const ly = p.y + sr + 4;
+          const lw = tw + 8;
+          const lh = fontSize + 4;
+
+          // 非选中强关联节点走碰撞过滤
+          if (!isSel) {
+            let hit = false;
+            for (const box of placedBoxes) {
+              if (lx < box.x + box.w && lx + lw > box.x && ly < box.y + box.h && ly + lh > box.y) {
+                hit = true;
+                break;
+              }
+            }
+            if (hit) continue;
+          }
+          placedBoxes.push({ x: lx, y: ly, w: lw, h: lh });
+
+          ctx.globalAlpha = isSel ? 1 : (isAdj ? 0.95 : 0.82);
+          ctx.fillStyle = isSel ? inkColor : (isAdj ? inkColor : mutedColor);
+          ctx.fillText(txt, clampedX, ly);
+        }
+
+        ctx.restore();
+      }
+
+      function loop() {
+        if (!running) return;
+        let avgMove = 0;
+        if (simAlpha > 0.015 || dragNode) {
+          avgMove = stepPhysics(0.84);
+          if (!dragNode) simAlpha *= 0.985;
+        }
+        draw();
+        if (!dragNode && simAlpha <= 0.018 && avgMove < 0.03) {
+          running = false;
+          rafId = null;
+          return;
+        }
+        rafId = requestAnimationFrame(loop);
+      }
+
+      function wake(alpha = 0.25) {
+        if (alpha > simAlpha) simAlpha = alpha;
+        if (!running) {
+          running = true;
+          rafId = requestAnimationFrame(loop);
+        }
+      }
+
+      function zoomAt(factor, sx = width / 2, sy = height / 2) {
+        const before = screenToWorld(sx, sy);
+        cam.scale = Math.max(0.22, Math.min(3.4, cam.scale * factor));
+        const after = screenToWorld(sx, sy);
+        cam.x += before.x - after.x;
+        cam.y += before.y - after.y;
+        draw();
+      }
+
+      function bindInteractions() {
+        if (bound) return;
+        bound = true;
+        const canvas = $("graph-canvas");
+
+        const relPos = (clientX, clientY) => {
+          const r = canvas.getBoundingClientRect();
+          return { x: clientX - r.left, y: clientY - r.top };
+        };
+
+        // 触摸交互（单指拖节点/平移 + 双指捏合缩放）
+        canvas.addEventListener("touchstart", (e) => {
+          if (e.touches.length === 1) {
+            const p = relPos(e.touches[0].clientX, e.touches[0].clientY);
+            pointerDownPos = lastPointerPos = p;
+            movedDist = 0;
+            dragNode = hitTest(p.x, p.y);
+            panning = !dragNode;
+            if (dragNode) wake(0.3);
+          } else if (e.touches.length === 2) {
+            dragNode = null;
+            panning = false;
+            const p1 = relPos(e.touches[0].clientX, e.touches[0].clientY);
+            const p2 = relPos(e.touches[1].clientX, e.touches[1].clientY);
+            pinchStartDist = Math.hypot(p2.x - p1.x, p2.y - p1.y) || 1;
+            pinchStartScale = cam.scale;
+            pinchWorldCenter = screenToWorld((p1.x + p2.x) / 2, (p1.y + p2.y) / 2);
+          }
+        }, { passive: true });
+
+        canvas.addEventListener("touchmove", (e) => {
+          if (e.touches.length === 1 && lastPointerPos) {
+            const p = relPos(e.touches[0].clientX, e.touches[0].clientY);
+            const dx = p.x - lastPointerPos.x;
+            const dy = p.y - lastPointerPos.y;
+            movedDist += Math.hypot(dx, dy);
+            lastPointerPos = p;
+            if (dragNode) {
+              const w = screenToWorld(p.x, p.y);
+              dragNode.x = w.x;
+              dragNode.y = w.y;
+              wake(0.28);
+            } else if (panning) {
+              cam.x -= dx / cam.scale;
+              cam.y -= dy / cam.scale;
+              draw();
+            }
+          } else if (e.touches.length === 2 && pinchWorldCenter) {
+            const p1 = relPos(e.touches[0].clientX, e.touches[0].clientY);
+            const p2 = relPos(e.touches[1].clientX, e.touches[1].clientY);
+            const curDist = Math.hypot(p2.x - p1.x, p2.y - p1.y) || 1;
+            cam.scale = Math.max(0.22, Math.min(3.4, pinchStartScale * (curDist / pinchStartDist)));
+            const midX = (p1.x + p2.x) / 2;
+            const midY = (p1.y + p2.y) / 2;
+            cam.x = pinchWorldCenter.x - (midX - width / 2) / cam.scale;
+            cam.y = pinchWorldCenter.y - (midY - height / 2) / cam.scale;
+            draw();
+          }
+        }, { passive: true });
+
+        canvas.addEventListener("touchend", (e) => {
+          if (e.touches.length === 0) {
+            if (pointerDownPos && movedDist < 8) {
+              handleTap(pointerDownPos.x, pointerDownPos.y);
+            }
+            dragNode = null;
+            panning = false;
+            pointerDownPos = null;
+            lastPointerPos = null;
+            pinchWorldCenter = null;
+          }
+        });
+
+        // 鼠标交互（桌面端同步丝滑）
+        let mouseDown = false;
+        canvas.addEventListener("mousedown", (e) => {
+          mouseDown = true;
+          const p = relPos(e.clientX, e.clientY);
+          pointerDownPos = lastPointerPos = p;
+          movedDist = 0;
+          dragNode = hitTest(p.x, p.y);
+          panning = !dragNode;
+          if (dragNode) wake(0.3);
+        });
+        window.addEventListener("mousemove", (e) => {
+          if (!mouseDown || !lastPointerPos) return;
+          const p = relPos(e.clientX, e.clientY);
+          const dx = p.x - lastPointerPos.x;
+          const dy = p.y - lastPointerPos.y;
+          movedDist += Math.hypot(dx, dy);
+          lastPointerPos = p;
+          if (dragNode) {
+            const w = screenToWorld(p.x, p.y);
+            dragNode.x = w.x;
+            dragNode.y = w.y;
+            wake(0.28);
+          } else if (panning) {
+            cam.x -= dx / cam.scale;
+            cam.y -= dy / cam.scale;
+            draw();
+          }
+        });
+        window.addEventListener("mouseup", () => {
+          if (!mouseDown) return;
+          mouseDown = false;
+          if (pointerDownPos && movedDist < 6) {
+            handleTap(pointerDownPos.x, pointerDownPos.y);
+          }
+          dragNode = null;
+          panning = false;
+          pointerDownPos = null;
+          lastPointerPos = null;
+        });
+
+        canvas.addEventListener("wheel", (e) => {
+          e.preventDefault();
+          const p = relPos(e.clientX, e.clientY);
+          zoomAt(e.deltaY < 0 ? 1.15 : 0.87, p.x, p.y);
+        }, { passive: false });
+
+        $("graph-zoom-in").onclick = () => zoomAt(1.28);
+        $("graph-zoom-out").onclick = () => zoomAt(0.78);
+        $("graph-fit").onclick = () => { fitToView(); draw(); };
+        $("graph-switch-linked").onclick = () => setMode("linked");
+        $("gp-open-btn").onclick = () => {
+          if (!selectedId) return;
+          const targetPath = selectedId;
+          closeSheet("sheet-graph");
+          openNoteByPath(targetPath);
+        };
+        $("graph-mode-tabs").addEventListener("click", (e) => {
+          const btn = e.target.closest("[data-gmode]");
+          if (!btn) return;
+          setMode(btn.dataset.gmode);
+        });
+      }
+
+      function handleTap(sx, sy) {
+        const hit = hitTest(sx, sy);
+        if (!hit) {
+          if (selectedId) {
+            selectedId = null;
+            updatePreviewCard();
+            draw();
+          }
+          return;
+        }
+        if (selectedId === hit.id) {
+          // 再次轻点已选中节点：直接跳转
+          closeSheet("sheet-graph");
+          openNoteByPath(hit.id);
+          return;
+        }
+        selectedId = hit.id;
+        updatePreviewCard();
+        draw();
+      }
+
+      function setMode(nextMode) {
+        if (!["linked", "all", "local"].includes(nextMode)) return;
+        mode = nextMode;
+        $("graph-mode-tabs").querySelectorAll("[data-gmode]").forEach(btn => {
+          btn.classList.toggle("active", btn.dataset.gmode === mode);
+        });
+        selectedId = null;
+        prepareSubgraph();
+        wake(0.25);
+      }
+
+      return {
+        open() {
+          bindInteractions();
+          openSheet("sheet-graph");
+          requestAnimationFrame(() => {
+            resizeCanvas();
+            prepareSubgraph();
+            wake(0.25);
+          });
+        },
+        stop() {
+          running = false;
+          if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+        },
+        markDirty() { dirty = true; },
+        isOpen() { return $("sheet-graph").classList.contains("open"); },
+        refreshTheme() { renderLegend(); updatePreviewCard(); draw(); },
+        draw() { draw(); },
+        getDebugState() {
+          return { mode, nodeCount: nodes.length, edgeCount: edges.length, selectedId, nodes: nodes.map(n => ({ id: n.id, title: n.title, degree: n.degree, screen: worldToScreen(n.x, n.y) })) };
+        }
+      };
+    })();
+
+    window.graphView = graphView;
+    $("btn-graph").onclick = () => graphView.open();
+
+    $("btn-prev").onclick = () => triggerFlip(-1, false);
+    $("btn-next").onclick = () => triggerFlip(1, false);
+    $("scope-btn").onclick = () => {
+      if (pendingFlip) finalizePendingFlip();
+      appState.scope = appState.scope === "featured" ? "all" : "featured";
+      rebuildCardsForScope();
+    };
+    $("btn-theme").onclick = () => openSheet("sheet-style");
+
+    $("btn-refresh").onclick = async () => {
+      const btn = $("btn-refresh");
+      btn.classList.add("spinning");
+      try {
+        const cur = appState.cards[appState.idx];
+        await fetch("/api/refresh", { method: "POST" });
+        await syncAllFromServer(cur ? cur.path : null, true);
+      } catch (e) {
+        showToast("刷新失败");
+      } finally {
+        btn.classList.remove("spinning");
+      }
+    };
+
+    $("btn-search").onclick = () => {
+      if (!appState.searchRendered) runSearch();
+      openSheet("sheet-search");
+    };
+
+    $("btn-base").onclick = () => {
+      if (!appState.baseRendered) runBase();
+      openSheet("sheet-base");
+    };
+
+    function saveInboxDraft() {
+      const title = $("inbox-title").value;
+      const content = $("inbox-content").value;
+      const hint = $("inbox-draft-hint");
+      try {
+        if (!title.trim() && !content.trim()) {
+          localStorage.removeItem(INBOX_DRAFT_KEY);
+          if (hint) hint.textContent = "输入内容自动存本地草稿，不怕误关";
+        } else {
+          localStorage.setItem(INBOX_DRAFT_KEY, JSON.stringify({ title, content, ts: Date.now() }));
+          if (hint) hint.textContent = "草稿已自动暂存";
+        }
+      } catch (e) { /* ignore */ }
+    }
+
+    function restoreInboxDraft() {
+      try {
+        const raw = localStorage.getItem(INBOX_DRAFT_KEY);
+        const hint = $("inbox-draft-hint");
+        if (!raw) return;
+        const draft = JSON.parse(raw);
+        if (draft && (draft.title || draft.content)) {
+          $("inbox-title").value = draft.title || "";
+          $("inbox-content").value = draft.content || "";
+          if (hint) hint.textContent = "已恢复上次未提交草稿";
+        }
+      } catch (e) { /* ignore */ }
+    }
+
+    $("inbox-title").addEventListener("input", saveInboxDraft);
+    $("inbox-content").addEventListener("input", saveInboxDraft);
+
+    $("btn-add").onclick = () => {
+      restoreInboxDraft();
+      openSheet("sheet-inbox");
+    };
+
+    $("btn-inbox-submit").onclick = async () => {
+      const content = $("inbox-content").value.trim();
+      const title = $("inbox-title").value.trim();
+      if (!content) { showToast("先写点内容再存"); return; }
+      const btn = $("btn-inbox-submit");
+      btn.textContent = "存入中…";
+      btn.disabled = true;
+      try {
+        const res = await fetch("/api/inbox", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title, content })
+        });
+        const data = await res.json();
+        if (!res.ok) { showToast(data.detail || "存入失败"); return; }
+        $("inbox-title").value = "";
+        $("inbox-content").value = "";
+        try { localStorage.removeItem(INBOX_DRAFT_KEY); } catch (e) { /* ignore */ }
+        const hint = $("inbox-draft-hint");
+        if (hint) hint.textContent = "输入内容自动存本地草稿，不怕误关";
+        closeSheet("sheet-inbox");
+        appState.allNotes.unshift(data.note);
+        appState.notesFingerprint = computeFingerprint(appState.allNotes);
+        saveLocalCache(appState.allNotes);
+        rebuildCardsForScope(data.note.path);
+        schedulePreRenderSheets();
+        showToast("已存入收件箱");
+      } finally {
+        btn.textContent = "存入收件箱";
+        btn.disabled = false;
+      }
+    };
+
+    $("search-input").addEventListener("input", runSearch);
+
+    $("search-cats").addEventListener("click", (e) => {
+      const tab = e.target.closest("[data-cat]");
+      if (!tab) return;
+      appState.searchCat = tab.dataset.cat;
+      $("search-cats").querySelectorAll(".seg-tab").forEach(x => x.classList.toggle("active", x === tab));
+      runSearch();
+    });
+
+    $("base-filters").addEventListener("click", (e) => {
+      const tab = e.target.closest("[data-status]");
+      if (!tab) return;
+      appState.baseStatus = tab.dataset.status;
+      runBase();
+    });
+
+    document.addEventListener("click", (e) => {
+      const stBtn = e.target.closest("[data-pick-style]");
+      if (stBtn) { applyAppearance(stBtn.dataset.pickStyle, appState.font, appState.size); return; }
+
+      const fBtn = e.target.closest("[data-font]");
+      if (fBtn) { applyAppearance(appState.style, fBtn.dataset.font, appState.size); return; }
+
+      const zBtn = e.target.closest("[data-size]");
+      if (zBtn) { applyAppearance(appState.style, appState.font, zBtn.dataset.size); return; }
+
+      if (e.target.closest("[data-edit-start]")) {
+        if (pendingFlip) finalizePendingFlip();
+        appState.editing = true;
+        syncAllThreeSlots(true);
+        return;
+      }
+      if (e.target.closest("[data-edit-done]")) {
+        runEditAutoSave(true);
+        return;
+      }
+
+      const closeBtn = e.target.closest("[data-close]");
+      if (closeBtn) { closeSheet(closeBtn.dataset.close); return; }
+      if (e.target.classList.contains("sheet-backdrop")) { closeSheet(e.target.id); return; }
+
+      const pick = e.target.closest("[data-pick-path]");
+      if (pick) {
+        closeSheet("sheet-search");
+        closeSheet("sheet-base");
+        openNoteByPath(pick.dataset.pickPath);
+        return;
+      }
+      const wl = e.target.closest("[data-wikilink]");
+      if (wl) { openByTitle(wl.dataset.wikilink); }
+    });
+
+    $("img-modal").onclick = () => $("img-modal").classList.remove("open");
+
+    applyAppearance(appState.style, appState.font, appState.size);
+    restoreInboxDraft();
+    bindPhysicsSwipe();
+    bindSheetPullClose();
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") {
+        flushEditOnLeave();
+      } else if (document.visibilityState === "visible") {
+        autoSyncIfNeeded(true);
+      }
+    });
+    window.addEventListener("pagehide", flushEditOnLeave);
+    window.addEventListener("focus", () => autoSyncIfNeeded(true));
+    setInterval(() => {
+      if (!document.querySelector(".sheet-backdrop.open")) autoSyncIfNeeded(true);
+    }, 90000);
+
+    // 首屏秒开：先用 localStorage 本地缓存瞬间上屏，同时后台无感同步全库最新数据
+    const hasCache = loadFromLocalCache();
+    syncAllFromServer(hasCache && appState.cards[appState.idx] ? appState.cards[appState.idx].path : null, false);
+  </script>
+</body>
+</html>
