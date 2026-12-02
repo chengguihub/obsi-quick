@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import '../models/note.dart';
 import '../services/api_service.dart';
+import '../services/note_source.dart';
 import '../services/storage_service.dart';
 import '../theme/app_themes.dart';
 
 class InboxSheet extends StatefulWidget {
   final StorageService storage;
-  final ApiService api;
+  final NoteSource api;
   final AppThemeSpec theme;
   final List<String> availableFolders;
   final ValueChanged<NoteCard> onCreated;

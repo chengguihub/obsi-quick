@@ -30,7 +30,14 @@ String _normalizeLinkTarget(String rawInner) {
 
 /// Converts Obsidian wikilinks and embeds into standard Markdown links
 /// while preserving fenced and inline code blocks.
-String preprocessMarkdownForDisplay(String body, {String? assetBaseUrl}) {
+///
+/// [useAssetLoader] 为 true 时，`![[图片.png]]` 会转成 `obsidian-asset:` 伪链接，
+/// 由卡片渲染层的 imageBuilder 交给当前数据源（本地 / WebDAV / 服务端）读取字节，
+/// 这样三种存储方式共用同一套图片加载逻辑。
+String preprocessMarkdownForDisplay(
+  String body, {
+  bool useAssetLoader = false,
+}) {
   if (body.isEmpty) return '';
 
   final codeHolders = <String>[];
@@ -50,12 +57,9 @@ String preprocessMarkdownForDisplay(String body, {String? assetBaseUrl}) {
     final parts = inner.split('|');
     final file = parts.first.trim();
     final alt = parts.length > 1 ? parts[1].trim() : file;
-    if (assetBaseUrl != null && assetBaseUrl.isNotEmpty) {
-      final cleanBase = assetBaseUrl.endsWith('/')
-          ? assetBaseUrl.substring(0, assetBaseUrl.length - 1)
-          : assetBaseUrl;
-      final encoded = file.split('/').map(Uri.encodeComponent).join('/');
-      return '![$alt]($cleanBase/api/asset/$encoded)';
+    if (useAssetLoader) {
+      // 伪协议：卡片层识别后交给数据源 loadAsset 读取，本地和云盘都能显示图片。
+      return '![$alt](obsidian-asset:${Uri.encodeComponent(file)})';
     }
     return '[附件: $alt]';
   });

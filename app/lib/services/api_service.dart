@@ -1,6 +1,9 @@
 import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:http/http.dart' as http;
 import '../models/note.dart';
+import 'note_source.dart';
 
 class ApiException implements Exception {
   final int statusCode;
@@ -41,7 +44,7 @@ class HealthStatus {
   }
 }
 
-class ApiService {
+class ApiService implements NoteSource {
   final String baseUrl;
   final String appToken;
   final http.Client _client;
@@ -52,6 +55,41 @@ class ApiService {
     http.Client? client,
   })  : baseUrl = _normalizeBaseUrl(baseUrl),
         _client = client ?? http.Client();
+
+  @override
+  SourceKind get kind => SourceKind.server;
+
+  @override
+  String get description => baseUrl;
+
+  @override
+  void dispose() {
+    _client.close();
+  }
+
+  @override
+  Future<void> refresh() async {
+    if (!isConfigured) return;
+    await refreshRemote();
+  }
+
+  @override
+  Future<Uint8List?> loadAsset(String name) async {
+    final cleanName =
+        name.startsWith('/') ? name.substring(1) : name;
+    final encoded = cleanName.split('/').map(Uri.encodeComponent).join('/');
+    try {
+      final resp = await _client
+          .get(_uri('/api/asset/$encoded'), headers: authHeaders)
+          .timeout(const Duration(seconds: 12));
+      if (resp.statusCode >= 200 && resp.statusCode < 300) {
+        return resp.bodyBytes;
+      }
+    } catch (_) {
+      // 图片加载失败不该打断阅读，交给上层显示占位。
+    }
+    return null;
+  }
 
   static String _normalizeBaseUrl(String raw) {
     var trimmed = raw.trim();

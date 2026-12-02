@@ -2,13 +2,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/note.dart';
 import '../services/api_service.dart';
+import '../services/note_source.dart';
 import '../services/storage_service.dart';
 import '../theme/app_themes.dart';
 
 class NoteEditorSheet extends StatefulWidget {
   final NoteCard note;
   final StorageService storage;
-  final ApiService api;
+  final NoteSource api;
   final AppThemeSpec theme;
   final ValueChanged<NoteCard> onSaved;
   final VoidCallback onRequestSync;

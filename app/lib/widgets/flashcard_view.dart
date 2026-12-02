@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
@@ -53,13 +55,13 @@ List<String> splitMarkdownIntoChunks(
 /// 对几十万字的笔记来说完全是白烧 CPU。
 final Map<String, String> _processedMarkdownCache = <String, String>{};
 
-String _cachedPreprocess(NoteCard note, String? assetBaseUrl) {
-  final key = '${note.id}|${note.etag}|${assetBaseUrl == null ? 'off' : 'on'}';
+String _cachedPreprocess(NoteCard note, bool hasAssetLoader) {
+  final key = '${note.id}|${note.etag}|${hasAssetLoader ? 'on' : 'off'}';
   final cached = _processedMarkdownCache[key];
   if (cached != null) return cached;
   final processed = preprocessMarkdownForDisplay(
     note.body,
-    assetBaseUrl: assetBaseUrl,
+    useAssetLoader: hasAssetLoader,
   );
   if (_processedMarkdownCache.length >= 6) {
     _processedMarkdownCache.remove(_processedMarkdownCache.keys.first);
@@ -89,7 +91,7 @@ class FlashcardView extends StatefulWidget {
   final int currentIndex;
   final AppThemeSpec theme;
   final double fontSize;
-  final String? assetBaseUrl;
+  final Future<Uint8List?> Function(String name)? assetLoader;
   final ValueChanged<int> onPageChanged;
   final ValueChanged<String> onTapWikilink;
   final ValueChanged<NoteCard> onEditNote;
@@ -100,7 +102,7 @@ class FlashcardView extends StatefulWidget {
     required this.currentIndex,
     required this.theme,
     required this.fontSize,
-    required this.assetBaseUrl,
+    this.assetLoader,
     required this.onPageChanged,
     required this.onTapWikilink,
     required this.onEditNote,
@@ -185,7 +187,7 @@ class _FlashcardViewState extends State<FlashcardView> {
               ),
               const SizedBox(height: 6),
               Text(
-                '点击右上角设置连接服务端并同步，或点击右下角 + 记一条速记。',
+                '点击右上角设置选择数据来源并同步（本地文件夹 / 云盘 / 服务端都行），或点右下角 + 记一条速记。',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: widget.theme.muted,
@@ -219,7 +221,7 @@ class _FlashcardViewState extends State<FlashcardView> {
             note: note,
             theme: widget.theme,
             fontSize: widget.fontSize,
-            assetBaseUrl: widget.assetBaseUrl,
+            assetLoader: widget.assetLoader,
             onTapWikilink: widget.onTapWikilink,
             onEdit: () => widget.onEditNote(note),
           ),
@@ -233,7 +235,7 @@ class _SingleNoteCard extends StatelessWidget {
   final NoteCard note;
   final AppThemeSpec theme;
   final double fontSize;
-  final String? assetBaseUrl;
+  final Future<Uint8List?> Function(String name)? assetLoader;
   final ValueChanged<String> onTapWikilink;
   final VoidCallback onEdit;
 
@@ -241,7 +243,7 @@ class _SingleNoteCard extends StatelessWidget {
     required this.note,
     required this.theme,
     required this.fontSize,
-    required this.assetBaseUrl,
+    this.assetLoader,
     required this.onTapWikilink,
     required this.onEdit,
   });
@@ -249,7 +251,7 @@ class _SingleNoteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final folderColor = AppThemes.folderColor(note.folder);
-    final processedBody = _cachedPreprocess(note, assetBaseUrl);
+    final processedBody = _cachedPreprocess(note, assetLoader != null);
 
     final mdStyle = MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
       p: TextStyle(
@@ -433,6 +435,8 @@ class _SingleNoteCard extends StatelessWidget {
                           ? _LazyMarkdownBody(
                               data: processedBody,
                               styleSheet: mdStyle,
+                              theme: theme,
+                              assetLoader: assetLoader,
                               onTapWikilink: onTapWikilink,
                             )
                           : SingleChildScrollView(
@@ -442,6 +446,13 @@ class _SingleNoteCard extends StatelessWidget {
                                 data: processedBody,
                                 selectable: true,
                                 styleSheet: mdStyle,
+                                imageBuilder: (uri, title, alt) =>
+                                    _buildMarkdownImage(
+                                  uri: uri,
+                                  alt: alt,
+                                  theme: theme,
+                                  loader: assetLoader,
+                                ),
                                 onTapLink: (text, href, title) =>
                                     _openMarkdownLink(context, href, onTapWikilink),
                               ),
@@ -480,11 +491,15 @@ class _SingleNoteCard extends StatelessWidget {
 class _LazyMarkdownBody extends StatefulWidget {
   final String data;
   final MarkdownStyleSheet styleSheet;
+  final AppThemeSpec theme;
+  final Future<Uint8List?> Function(String name)? assetLoader;
   final ValueChanged<String> onTapWikilink;
 
   const _LazyMarkdownBody({
     required this.data,
     required this.styleSheet,
+    required this.theme,
+    this.assetLoader,
     required this.onTapWikilink,
   });
 
@@ -520,8 +535,158 @@ class _LazyMarkdownBodyState extends State<_LazyMarkdownBody> {
           data: _chunks[index],
           selectable: true,
           styleSheet: widget.styleSheet,
+          imageBuilder: (uri, title, alt) => _buildMarkdownImage(
+            uri: uri,
+            alt: alt,
+            theme: widget.theme,
+            loader: widget.assetLoader,
+          ),
           onTapLink: (text, href, title) =>
               _openMarkdownLink(context, href, widget.onTapWikilink),
+        );
+      },
+    );
+  }
+}
+
+/// 同一张图在多个卡片里出现时不重复读盘 / 重复下载，最多留 24 张。
+final Map<String, Uint8List> _assetBytesCache = <String, Uint8List>{};
+
+/// 统一图片渲染。
+///
+/// `obsidian-asset:` 是预处理阶段生成的伪协议，交给当前数据源（本地文件夹 /
+/// WebDAV / 自建服务端）的 `loadAsset` 读字节，因此三种存储方式共用一套逻辑；
+/// 普通 http(s) 图片仍按网络图处理。
+Widget _buildMarkdownImage({
+  required Uri uri,
+  required String? alt,
+  required AppThemeSpec theme,
+  required Future<Uint8List?> Function(String name)? loader,
+}) {
+  if (uri.scheme == 'obsidian-asset') {
+    final raw = uri.path.isEmpty ? (alt ?? '') : uri.path;
+    final name = Uri.decodeComponent(raw);
+    if (loader == null) {
+      return _imagePlaceholder('附件：${alt ?? name}', theme);
+    }
+    return _AssetImage(
+      name: name,
+      alt: alt,
+      loader: loader,
+      theme: theme,
+    );
+  }
+  return ClipRRect(
+    borderRadius: BorderRadius.circular(10),
+    child: Image.network(
+      uri.toString(),
+      fit: BoxFit.contain,
+      errorBuilder: (_, __, ___) => _imagePlaceholder('图片加载失败', theme),
+    ),
+  );
+}
+
+Widget _imagePlaceholder(String text, AppThemeSpec theme) {
+  return Container(
+    margin: const EdgeInsets.symmetric(vertical: 6),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    decoration: BoxDecoration(
+      color: theme.codeBg,
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: theme.hair),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.image_outlined, size: 16, color: theme.muted),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            text,
+            style: TextStyle(color: theme.muted, fontSize: 12.5),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _AssetImage extends StatefulWidget {
+  final String name;
+  final String? alt;
+  final Future<Uint8List?> Function(String name) loader;
+  final AppThemeSpec theme;
+
+  const _AssetImage({
+    required this.name,
+    required this.alt,
+    required this.loader,
+    required this.theme,
+  });
+
+  @override
+  State<_AssetImage> createState() => _AssetImageState();
+}
+
+class _AssetImageState extends State<_AssetImage> {
+  late Future<Uint8List?> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AssetImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.name != widget.name) {
+      _future = _load();
+    }
+  }
+
+  Future<Uint8List?> _load() async {
+    final cached = _assetBytesCache[widget.name];
+    if (cached != null) return cached;
+    final bytes = await widget.loader(widget.name);
+    if (bytes != null && bytes.isNotEmpty) {
+      if (_assetBytesCache.length >= 24) {
+        _assetBytesCache.remove(_assetBytesCache.keys.first);
+      }
+      _assetBytesCache[widget.name] = bytes;
+    }
+    return bytes;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Uint8List?>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return Container(
+            height: 88,
+            alignment: Alignment.center,
+            child: SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: widget.theme.accent,
+              ),
+            ),
+          );
+        }
+        final bytes = snapshot.data;
+        if (bytes == null || bytes.isEmpty) {
+          return _imagePlaceholder(
+            '图片未找到：${widget.alt ?? widget.name}',
+            widget.theme,
+          );
+        }
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Image.memory(bytes, fit: BoxFit.contain),
         );
       },
     );

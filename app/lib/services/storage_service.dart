@@ -2,8 +2,17 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/note.dart';
 import '../theme/app_themes.dart';
+import 'api_service.dart';
+import 'local_folder_source.dart';
+import 'note_source.dart';
+import 'webdav_source.dart';
 
 class StorageService {
+  static const String _keySourceKind = 'obsi_quick_source_kind';
+  static const String _keyLocalRoot = 'obsi_quick_local_root';
+  static const String _keyWebdavUrl = 'obsi_quick_webdav_url';
+  static const String _keyWebdavUser = 'obsi_quick_webdav_user';
+  static const String _keyWebdavPassword = 'obsi_quick_webdav_password';
   static const String _keyBaseUrl = 'obsi_quick_base_url';
   static const String _keyAppToken = 'obsi_quick_app_token';
   static const String _keyThemeId = 'obsi_quick_theme_id';
@@ -53,6 +62,59 @@ class StorageService {
   String get baseUrl => _prefs.getString(_keyBaseUrl) ?? '';
   Future<void> setBaseUrl(String value) =>
       _prefs.setString(_keyBaseUrl, value.trim());
+
+  /// 当前数据来源：服务端 / 本地文件夹 / 云盘 WebDAV。
+  /// 老用户没有这个键，默认仍是服务端，行为不变。
+  SourceKind get sourceKind =>
+      SourceKind.parse(_prefs.getString(_keySourceKind));
+  Future<void> setSourceKind(SourceKind kind) =>
+      _prefs.setString(_keySourceKind, kind.storageValue);
+
+  String get localRoot => _prefs.getString(_keyLocalRoot) ?? '';
+  Future<void> setLocalRoot(String value) =>
+      _prefs.setString(_keyLocalRoot, value.trim());
+
+  String get webdavUrl => _prefs.getString(_keyWebdavUrl) ?? '';
+  Future<void> setWebdavUrl(String value) =>
+      _prefs.setString(_keyWebdavUrl, value.trim());
+
+  String get webdavUser => _prefs.getString(_keyWebdavUser) ?? '';
+  Future<void> setWebdavUser(String value) =>
+      _prefs.setString(_keyWebdavUser, value.trim());
+
+  /// 说明：密码只能存在本机 SharedPreferences 里，App 未做额外加密。
+  /// 只建议填网盘的「应用专用密码」（坚果云等支持），不要用主账号密码。
+  String get webdavPassword => _prefs.getString(_keyWebdavPassword) ?? '';
+  Future<void> setWebdavPassword(String value) =>
+      _prefs.setString(_keyWebdavPassword, value);
+
+  /// 按当前配置造一个数据源实例。调用方负责在页面销毁时 dispose。
+  NoteSource buildSource() {
+    switch (sourceKind) {
+      case SourceKind.local:
+        return LocalFolderSource(
+          rootPath: localRoot,
+          inboxFolder: inboxFolder,
+        );
+      case SourceKind.webdav:
+        return WebDavSource(
+          baseUrl: webdavUrl,
+          username: webdavUser,
+          password: webdavPassword,
+          inboxFolder: inboxFolder,
+        );
+      case SourceKind.server:
+        return ApiService(baseUrl: baseUrl, appToken: appToken);
+    }
+  }
+
+  /// 切换数据源时清掉旧缓存，避免把上一个库的笔记当成新库的内容展示。
+  Future<void> clearNotesCache() async {
+    await _prefs.remove(_keyNotesCache);
+    await _prefs.remove(_keyFeaturedIds);
+    await _prefs.remove(_keyLastSync);
+    await _prefs.remove(_keySelectedFolder);
+  }
 
   String get appToken => _prefs.getString(_keyAppToken) ?? '';
   Future<void> setAppToken(String value) =>

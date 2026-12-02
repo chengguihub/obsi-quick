@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
+import '../services/local_folder_source.dart';
+import '../services/note_source.dart';
 import '../services/storage_service.dart';
 import '../services/update_service.dart';
+import '../services/webdav_source.dart';
 import '../theme/app_themes.dart';
+import '../widgets/folder_picker.dart';
 
 class SettingsScreen extends StatefulWidget {
   final StorageService storage;
@@ -15,6 +19,7 @@ class SettingsScreen extends StatefulWidget {
   final ValueChanged<double> onFontSizeChanged;
   final Future<void> Function(String baseUrl, String appToken) onSaveConnection;
   final Future<void> Function() onManualSync;
+  final Future<void> Function()? onSourceChanged;
   final VoidCallback? onPreferencesChanged;
 
   const SettingsScreen({
@@ -29,6 +34,7 @@ class SettingsScreen extends StatefulWidget {
     required this.onFontSizeChanged,
     required this.onSaveConnection,
     required this.onManualSync,
+    this.onSourceChanged,
     this.onPreferencesChanged,
   });
 
@@ -40,6 +46,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late final TextEditingController _urlController;
   late final TextEditingController _tokenController;
   late final TextEditingController _inboxFolderController;
+  late final TextEditingController _webdavUrlController;
+  late final TextEditingController _webdavUserController;
+  late final TextEditingController _webdavPasswordController;
+  late SourceKind _sourceKind;
+  late String _localRoot;
+  bool _obscureWebdavPassword = true;
   late String _selectedThemeId;
   late double _fontSize;
   late List<String> _bottomBarItems;
@@ -69,6 +81,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _tokenController = TextEditingController(text: widget.storage.appToken);
     _inboxFolderController =
         TextEditingController(text: widget.storage.inboxFolder);
+    _webdavUrlController =
+        TextEditingController(text: widget.storage.webdavUrl);
+    _webdavUserController =
+        TextEditingController(text: widget.storage.webdavUser);
+    _webdavPasswordController =
+        TextEditingController(text: widget.storage.webdavPassword);
+    _sourceKind = widget.storage.sourceKind;
+    _localRoot = widget.storage.localRoot;
     _selectedThemeId = widget.currentTheme.id;
     _fontSize = widget.currentFontSize;
     _bottomBarItems = List<String>.from(widget.storage.bottomBarItems);
@@ -81,52 +101,142 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _urlController.dispose();
     _tokenController.dispose();
     _inboxFolderController.dispose();
+    _webdavUrlController.dispose();
+    _webdavUserController.dispose();
+    _webdavPasswordController.dispose();
     super.dispose();
   }
 
-  Future<void> _testConnection() async {
-    final url = _urlController.text.trim();
-    final token = _tokenController.text.trim();
-    if (url.isEmpty) {
-      setState(() {
-        _testResult = '请先填写服务器地址';
-        _testSuccess = false;
-      });
-      return;
-    }
+  Future<void> _persistSourceConfig() async {
+    await widget.storage.setSourceKind(_sourceKind);
+    await widget.storage.setLocalRoot(_localRoot);
+    await widget.storage.setWebdavUrl(_webdavUrlController.text.trim());
+    await widget.storage.setWebdavUser(_webdavUserController.text.trim());
+    await widget.storage.setWebdavPassword(_webdavPasswordController.text);
+  }
 
+  void _selectSource(SourceKind kind) {
+    if (kind == _sourceKind) return;
+    setState(() {
+      _sourceKind = kind;
+      _testResult = null;
+      _testSuccess = false;
+    });
+  }
+
+  Future<void> _pickFolder() async {
+    final theme = AppThemes.byId(_selectedThemeId);
+    final picked = await FolderPickerSheet.show(
+      context,
+      theme,
+      initialPath: _localRoot,
+    );
+    if (picked == null || picked.isEmpty) return;
+    setState(() {
+      _localRoot = picked;
+      _testResult = null;
+    });
+  }
+
+  Future<void> _testConnection() async {
     setState(() {
       _testing = true;
       _testResult = null;
     });
 
     try {
-      final api = ApiService(baseUrl: url, appToken: token);
-      final health = await api.checkHealth();
-      // Verify token against /api/graph as well so 401 is caught immediately.
-      await api.fetchGraph();
-      await widget.onSaveConnection(url, token);
-      if (!mounted) return;
-      setState(() {
-        _testing = false;
-        _testSuccess = true;
-        _testResult =
-            '连接成功：共 ${health.mdCount} 篇笔记，上次同步 ${health.lastSync ?? "未知"}';
-      });
+      switch (_sourceKind) {
+        case SourceKind.server:
+          final url = _urlController.text.trim();
+          if (url.isEmpty) {
+            setState(() {
+              _testSuccess = false;
+              _testResult = '请先填写服务器地址';
+            });
+            return;
+          }
+          final token = _tokenController.text.trim();
+          final api = ApiService(baseUrl: url, appToken: token);
+          try {
+            final health = await api.checkHealth();
+            await api.fetchGraph();
+            await widget.onSaveConnection(url, token);
+            if (!mounted) return;
+            setState(() {
+              _testSuccess = true;
+              _testResult =
+                  '连接成功：共 ${health.mdCount} 篇笔记，上次同步 ${health.lastSync ?? "未知"}';
+            });
+          } finally {
+            api.dispose();
+          }
+          break;
+
+        case SourceKind.local:
+          if (_localRoot.isEmpty) {
+            setState(() {
+              _testSuccess = false;
+              _testResult = '请先选择笔记库文件夹';
+            });
+            return;
+          }
+          final source = LocalFolderSource(rootPath: _localRoot);
+          final cards = await source.fetchAllCards();
+          await widget.storage.setLocalRoot(_localRoot);
+          if (!mounted) return;
+          setState(() {
+            _testSuccess = true;
+            _testResult = '读取成功：这个文件夹里有 ${cards.length} 篇 .md 笔记';
+          });
+          break;
+
+        case SourceKind.webdav:
+          final url = _webdavUrlController.text.trim();
+          if (url.isEmpty) {
+            setState(() {
+              _testSuccess = false;
+              _testResult = '请先填写 WebDAV 地址';
+            });
+            return;
+          }
+          final dav = WebDavSource(
+            baseUrl: url,
+            username: _webdavUserController.text.trim(),
+            password: _webdavPasswordController.text,
+          );
+          try {
+            final count = await dav.testConnection();
+            await _persistSourceConfig();
+            if (!mounted) return;
+            setState(() {
+              _testSuccess = true;
+              _testResult = '连接成功：根目录下 $count 项';
+            });
+          } finally {
+            dav.dispose();
+          }
+          break;
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
-        _testing = false;
+        _testSuccess = false;
+        _testResult = e.message;
+      });
+    } on SourceException catch (e) {
+      if (!mounted) return;
+      setState(() {
         _testSuccess = false;
         _testResult = e.message;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _testing = false;
         _testSuccess = false;
-        _testResult = '无法连接到服务器：$e';
+        _testResult = '连接失败：$e';
       });
+    } finally {
+      if (mounted) setState(() => _testing = false);
     }
   }
 
@@ -135,6 +245,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _urlController.text.trim(),
       _tokenController.text.trim(),
     );
+    await _persistSourceConfig();
+    await widget.storage
+        .setInboxFolder(_inboxFolderController.text.trim());
+    await widget.onSourceChanged?.call();
     setState(() => _syncing = true);
     try {
       await widget.onManualSync();
@@ -224,6 +338,277 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await _saveBottomBarItems(next);
   }
 
+  Widget _sourceOptionTile(AppThemeSpec theme, SourceKind kind) {
+    final selected = _sourceKind == kind;
+    final IconData icon;
+    switch (kind) {
+      case SourceKind.local:
+        icon = Icons.folder_special_outlined;
+        break;
+      case SourceKind.webdav:
+        icon = Icons.cloud_outlined;
+        break;
+      case SourceKind.server:
+        icon = Icons.dns_outlined;
+        break;
+    }
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _selectSource(kind),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: selected ? alphaColor(theme.accent, 0.10) : theme.surfaceSub,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected ? theme.accent : theme.hair,
+            width: selected ? 1.3 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 19, color: selected ? theme.accent : theme.muted),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        kind.label,
+                        style: TextStyle(
+                          color: theme.ink,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (kind == SourceKind.local) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: alphaColor(theme.accent, 0.16),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            '最简单',
+                            style: TextStyle(
+                              color: theme.accent,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    kind.hint,
+                    style: TextStyle(
+                      color: theme.muted,
+                      fontSize: 11.5,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              selected
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_off,
+              size: 18,
+              color: selected ? theme.accent : theme.muted,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _field({
+    required AppThemeSpec theme,
+    required TextEditingController controller,
+    required String label,
+    String? hint,
+    bool obscure = false,
+    Widget? suffix,
+    TextInputType? keyboardType,
+  }) {
+    return TextField(
+      controller: controller,
+      obscureText: obscure,
+      keyboardType: keyboardType,
+      style: TextStyle(color: theme.ink, fontSize: 14.5),
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: TextStyle(color: theme.muted, fontSize: 13),
+        hintText: hint,
+        hintStyle: TextStyle(color: alphaColor(theme.muted, 0.6)),
+        filled: true,
+        fillColor: theme.surfaceSub,
+        suffixIcon: suffix,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide.none,
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _serverForm(AppThemeSpec theme) {
+    return [
+      _field(
+        theme: theme,
+        controller: _urlController,
+        label: '服务器地址',
+        hint: 'https://your-domain.example.com',
+        keyboardType: TextInputType.url,
+      ),
+      const SizedBox(height: 10),
+      _field(
+        theme: theme,
+        controller: _tokenController,
+        label: 'App 访问令牌（可选）',
+        hint: '与服务端 .env 的 APP_API_TOKEN 一致',
+        obscure: _obscureToken,
+        suffix: IconButton(
+          icon: Icon(
+            _obscureToken
+                ? Icons.visibility_off_outlined
+                : Icons.visibility_outlined,
+            color: theme.muted,
+            size: 20,
+          ),
+          onPressed: () => setState(() => _obscureToken = !_obscureToken),
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _localForm(AppThemeSpec theme) {
+    final configured = _localRoot.isNotEmpty;
+    return [
+      Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: theme.surfaceSub,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: theme.hair),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.folder_outlined, size: 16, color: theme.accent),
+                const SizedBox(width: 6),
+                Text(
+                  '笔记库文件夹',
+                  style: TextStyle(
+                    color: theme.ink,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              configured ? _localRoot : '还没有选择文件夹',
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: configured ? theme.body : theme.muted,
+                fontSize: 12,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _pickFolder,
+                icon: Icon(Icons.folder_open_rounded,
+                    size: 17, color: theme.accent),
+                label: Text(
+                  configured ? '重新选择文件夹' : '选择文件夹',
+                  style: TextStyle(color: theme.ink, fontSize: 13),
+                ),
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: theme.hair),
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        '手机与电脑之间怎么同步由你决定（Syncthing、坚果云客户端、数据线拷贝都行），快曜只负责读写这个文件夹。',
+        style: TextStyle(
+          color: alphaColor(theme.muted, 0.95),
+          fontSize: 11.5,
+          height: 1.55,
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _webdavForm(AppThemeSpec theme) {
+    return [
+      _field(
+        theme: theme,
+        controller: _webdavUrlController,
+        label: 'WebDAV 地址（指向笔记库目录）',
+        hint: 'https://dav.jianguoyun.com/dav/我的库',
+        keyboardType: TextInputType.url,
+      ),
+      const SizedBox(height: 10),
+      _field(
+        theme: theme,
+        controller: _webdavUserController,
+        label: '账号',
+        hint: '坚果云填登录邮箱',
+      ),
+      const SizedBox(height: 10),
+      _field(
+        theme: theme,
+        controller: _webdavPasswordController,
+        label: '密码 / 应用密码',
+        obscure: _obscureWebdavPassword,
+        suffix: IconButton(
+          icon: Icon(
+            _obscureWebdavPassword
+                ? Icons.visibility_off_outlined
+                : Icons.visibility_outlined,
+            color: theme.muted,
+            size: 20,
+          ),
+          onPressed: () =>
+              setState(() => _obscureWebdavPassword = !_obscureWebdavPassword),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        '坚果云：设置 → 安全选项 → 添加应用密码，用应用密码而不是登录密码；地址末尾记得带上你的笔记文件夹名。',
+        style: TextStyle(
+          color: alphaColor(theme.muted, 0.95),
+          fontSize: 11.5,
+          height: 1.55,
+        ),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = AppThemes.byId(_selectedThemeId);
@@ -244,11 +629,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _urlController.text.trim(),
                 _tokenController.text.trim(),
               );
+              await _persistSourceConfig();
               await widget.storage
                   .setInboxFolder(_inboxFolderController.text.trim());
               widget.onPreferencesChanged?.call();
               if (!context.mounted) return;
               Navigator.of(context).pop();
+              // 来源换了就重建数据源并重新同步，先关页面再跑，避免卡在设置页。
+              widget.onSourceChanged?.call();
             },
             child: Text(
               '完成',
@@ -266,54 +654,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: [
           _SectionCard(
             theme: theme,
-            title: '服务端连接',
+            title: '数据来源',
             children: [
-              TextField(
-                controller: _urlController,
-                keyboardType: TextInputType.url,
-                style: TextStyle(color: theme.ink, fontSize: 14.5),
-                decoration: InputDecoration(
-                  labelText: '服务器地址',
-                  labelStyle: TextStyle(color: theme.muted, fontSize: 13),
-                  hintText: 'https://your-domain.example.com',
-                  hintStyle: TextStyle(color: alphaColor(theme.muted, 0.6)),
-                  filled: true,
-                  fillColor: theme.surfaceSub,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
+              Text(
+                '快曜只负责读你的 Obsidian Markdown。挑最省事的那种就行，三种方式功能完全一样。',
+                style: TextStyle(
+                  color: theme.muted,
+                  fontSize: 12.5,
+                  height: 1.55,
                 ),
               ),
+              const SizedBox(height: 10),
+              ...SourceKind.values
+                  .map((kind) => _sourceOptionTile(theme, kind)),
               const SizedBox(height: 12),
-              TextField(
-                controller: _tokenController,
-                obscureText: _obscureToken,
-                style: TextStyle(color: theme.ink, fontSize: 14.5),
-                decoration: InputDecoration(
-                  labelText: 'App 访问令牌（APP_API_TOKEN，可选）',
-                  labelStyle: TextStyle(color: theme.muted, fontSize: 13),
-                  hintText: '与服务端 .env 中 APP_API_TOKEN 一致',
-                  hintStyle: TextStyle(color: alphaColor(theme.muted, 0.6)),
-                  filled: true,
-                  fillColor: theme.surfaceSub,
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _obscureToken
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
-                      color: theme.muted,
-                      size: 20,
-                    ),
-                    onPressed: () =>
-                        setState(() => _obscureToken = !_obscureToken),
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-              ),
+              if (_sourceKind == SourceKind.local) ..._localForm(theme),
+              if (_sourceKind == SourceKind.webdav) ..._webdavForm(theme),
+              if (_sourceKind == SourceKind.server) ..._serverForm(theme),
               if (_testResult != null) ...[
                 const SizedBox(height: 10),
                 Text(
@@ -323,6 +680,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ? const Color(0xFF4CAF50)
                         : const Color(0xFFE05A5A),
                     fontSize: 12.5,
+                    height: 1.45,
                   ),
                 ),
               ],
@@ -341,7 +699,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           : Icon(Icons.wifi_tethering_rounded,
                               size: 18, color: theme.accent),
                       label: Text(
-                        _testing ? '测试中…' : '测试连接',
+                        _testing ? '检查中…' : '测试读取',
                         style: TextStyle(color: theme.ink, fontSize: 13.5),
                       ),
                       style: OutlinedButton.styleFrom(
@@ -365,7 +723,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             )
                           : const Icon(Icons.sync_rounded, size: 18),
                       label: Text(
-                        _syncing ? '同步中…' : '立即全量同步',
+                        _syncing ? '同步中…' : '立即同步',
                         style: const TextStyle(fontSize: 13.5),
                       ),
                       style: FilledButton.styleFrom(

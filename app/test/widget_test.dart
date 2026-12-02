@@ -35,7 +35,6 @@ class _FlashcardHarnessState extends State<_FlashcardHarness> {
               currentIndex: _index,
               theme: AppThemes.byId(AppThemes.defaultThemeId),
               fontSize: 16,
-              assetBaseUrl: null,
               onPageChanged: (i) => setState(() => _index = i),
               onTapWikilink: (_) {},
               onEditNote: (_) {},

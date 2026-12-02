@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/note.dart';
-import '../services/api_service.dart';
+import '../services/note_source.dart';
 import '../services/storage_service.dart';
 import '../services/update_service.dart';
 import '../theme/app_themes.dart';
@@ -48,15 +48,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _syncing = false;
   String? _lastSync;
 
-  ApiService get _api => ApiService(
-        baseUrl: widget.storage.baseUrl,
-        appToken: widget.storage.appToken,
-      );
+  late NoteSource _source;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _source = widget.storage.buildSource();
     _selectedFolder = widget.storage.selectedFolder;
     _scope = widget.storage.scope;
     _allowRandomScope = widget.storage.allowRandomScope;
@@ -73,7 +71,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _allNotes = widget.storage.loadCachedNotes();
     _graphData = GraphData.fromNotes(_allNotes);
 
-    if (_api.isConfigured) {
+    if (_source.isConfigured) {
       _silentSync();
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -82,6 +80,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _checkUpdateOnStartup() async {
+    // 版本更新走自建服务端的中转接口；本地 / 云盘模式没有服务端，直接跳过。
+    if (widget.storage.sourceKind != SourceKind.server) return;
     final nowMs = DateTime.now().millisecondsSinceEpoch;
     final lastDismissed = widget.storage.lastUpdatePromptDismissedAt;
     if (nowMs - lastDismissed < const Duration(hours: 24).inMilliseconds) {
@@ -113,12 +113,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _source.dispose();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _api.isConfigured) {
+    if (state == AppLifecycleState.resumed && _source.isConfigured) {
       _silentSync();
     }
   }
@@ -211,17 +212,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _silentSync({bool manual = false}) async {
-    if (_syncing || !_api.isConfigured) return;
+    if (_syncing || !_source.isConfigured) return;
     setState(() => _syncing = true);
     try {
       if (manual) {
-        await _api.refreshRemote();
+        await _source.refresh();
       }
-      final cards = await _api.fetchAllCards(scope: 'all');
+      final cards = await _source.fetchAllCards(scope: 'all');
       var featuredIds = _featuredIds;
       try {
         // 服务端按 FEATURED_FOLDERS 划精选池；拉失败就沿用上次结果，不影响全库同步。
-        final featured = await _api.fetchAllCards(scope: 'featured');
+        final featured = await _source.fetchAllCards(scope: 'featured');
         featuredIds = featured.map((c) => c.id).toList();
         await widget.storage.setFeaturedIds(featuredIds);
       } catch (_) {
@@ -229,7 +230,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
       GraphData graph;
       try {
-        graph = await _api.fetchGraph();
+        graph = await _source.fetchGraph();
       } catch (_) {
         graph = GraphData.fromNotes(cards);
       }
@@ -337,10 +338,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _openInbox() {
-    if (!_api.isConfigured) {
+    if (!_source.isConfigured) {
       _openSettings();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请先配置服务端地址')),
+        const SnackBar(content: Text('请先配置数据来源')),
       );
       return;
     }
@@ -350,7 +351,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       backgroundColor: Colors.transparent,
       builder: (_) => InboxSheet(
         storage: widget.storage,
-        api: _api,
+        api: _source,
         theme: widget.theme,
         availableFolders: _availableFolders,
         onCreated: (created) {
@@ -365,7 +366,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _openEditor(NoteCard note) {
-    if (!_api.isConfigured) {
+    if (!_source.isConfigured) {
       _openSettings();
       return;
     }
@@ -376,7 +377,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       builder: (_) => NoteEditorSheet(
         note: note,
         storage: widget.storage,
-        api: _api,
+        api: _source,
         theme: widget.theme,
         onSaved: _upsertLocalNote,
         onRequestSync: () => _silentSync(manual: true),
@@ -558,11 +559,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _handleSyncTap() async {
-    if (!_api.isConfigured) {
+    if (!_source.isConfigured) {
       await _openSettings();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请先配置服务端地址')),
+        const SnackBar(content: Text('请先配置数据来源')),
       );
       return;
     }
@@ -583,6 +584,31 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
+  /// 设置页保存了新的数据源配置后，重建数据源实例；
+  /// 来源真的换了就清掉旧库缓存，避免把上一个库的笔记当成新库内容。
+  Future<void> _reloadSource() async {
+    final next = widget.storage.buildSource();
+    final changed = next.kind != _source.kind ||
+        next.description != _source.description;
+    _source.dispose();
+    _source = next;
+    if (!changed) return;
+    await widget.storage.clearNotesCache();
+    if (!mounted) return;
+    setState(() {
+      _allNotes = [];
+      _graphData = const GraphData(nodes: [], edges: []);
+      _featuredIds = const [];
+      _lastSync = null;
+      _currentIndex = 0;
+      _selectedFolder = '全部';
+      _scope = 'all';
+    });
+    if (_source.isConfigured) {
+      await _silentSync();
+    }
+  }
+
   Future<void> _openSettings() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -599,6 +625,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             await widget.storage.setBaseUrl(url);
             await widget.storage.setAppToken(token);
           },
+          onSourceChanged: _reloadSource,
           onManualSync: () => _silentSync(manual: true),
           onPreferencesChanged: () {
             if (!mounted) return;
@@ -711,7 +738,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         theme: theme,
                         syncing: _syncing,
                         lastSync: _lastSync,
-                        configured: _api.isConfigured,
+                        configured: _source.isConfigured,
                         onTap: _handleSyncTap,
                       ),
                       _TopIconButton(
@@ -749,7 +776,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             currentIndex: safeIdx,
                             theme: theme,
                             fontSize: widget.fontSize,
-                            assetBaseUrl: _api.isConfigured ? _api.baseUrl : null,
+                            assetLoader: _source.isConfigured ? _source.loadAsset : null,
                             onPageChanged: (idx) =>
                                 setState(() => _currentIndex = idx),
                             onTapWikilink: _handleWikilinkTap,

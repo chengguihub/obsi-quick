@@ -68,6 +68,30 @@ jobs:
                   count=1,
               )
 
+          extra_perms = [
+              '<uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>',
+              '<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>',
+              '<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>',
+              '<uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>',
+          ]
+          for perm in extra_perms:
+              marker = perm.split('android:name="')[1].split('"')[0]
+              if marker not in text:
+                  text = re.sub(
+                      r"(<manifest[^>]*>)",
+                      lambda m, p=perm: m.group(1) + "\n    " + p,
+                      text,
+                      count=1,
+                  )
+
+          if "requestLegacyExternalStorage" not in text:
+              text = re.sub(
+                  r"(<application\b)",
+                  r'\1 android:requestLegacyExternalStorage="true"',
+                  text,
+                  count=1,
+              )
+
           text = re.sub(
               r'android:label="[^"]*"',
               'android:label="快曜"',
