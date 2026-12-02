@@ -4,6 +4,86 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import '../models/note.dart';
 import '../theme/app_themes.dart';
 
+/// 超过这个字数的笔记不再一次性排版，改用分块懒加载渲染。
+/// 线上库里有 111 万字的《聊天记录整理2》，一次性丢给 flutter_markdown 会把
+/// 主线程堵死几十秒，表现为点开就"卡死"。
+const int kLongNoteLazyThreshold = 12000;
+
+/// 分块大小（按字符估算），只有滚动到的那几块才会被解析和排版。
+const int kLongNoteChunkChars = 4000;
+
+/// 把长 Markdown 按空行切成若干块，代码块（``` / ~~~）内部不切开，
+/// 保证每块的语法自成一体，可以单独交给 MarkdownBody 渲染。
+List<String> splitMarkdownIntoChunks(
+  String source, {
+  int maxChars = kLongNoteChunkChars,
+}) {
+  if (source.isEmpty) return const <String>[];
+  final chunks = <String>[];
+  final buffer = StringBuffer();
+  var bufferLen = 0;
+  var inFence = false;
+
+  void flush() {
+    final text = buffer.toString().trimRight();
+    if (text.trim().isNotEmpty) chunks.add(text);
+    buffer.clear();
+    bufferLen = 0;
+  }
+
+  for (final line in source.split('\n')) {
+    final trimmed = line.trimLeft();
+    final isFenceLine = trimmed.startsWith('```') || trimmed.startsWith('~~~');
+    buffer.writeln(line);
+    bufferLen += line.length + 1;
+    if (isFenceLine) inFence = !inFence;
+    if (inFence) continue;
+    if (bufferLen >= maxChars && line.trim().isEmpty) {
+      flush();
+    } else if (bufferLen >= maxChars * 3) {
+      // 整段没有空行的极端情况，硬切一刀，避免出现巨型块。
+      flush();
+    }
+  }
+  flush();
+  return chunks.isEmpty ? <String>[source] : chunks;
+}
+
+/// 预处理结果缓存：PageView 每次重建都会重新走一遍 `preprocessMarkdownForDisplay`，
+/// 对几十万字的笔记来说完全是白烧 CPU。
+final Map<String, String> _processedMarkdownCache = <String, String>{};
+
+String _cachedPreprocess(NoteCard note, String? assetBaseUrl) {
+  final key = '${note.id}|${note.etag}|${assetBaseUrl == null ? 'off' : 'on'}';
+  final cached = _processedMarkdownCache[key];
+  if (cached != null) return cached;
+  final processed = preprocessMarkdownForDisplay(
+    note.body,
+    assetBaseUrl: assetBaseUrl,
+  );
+  if (_processedMarkdownCache.length >= 6) {
+    _processedMarkdownCache.remove(_processedMarkdownCache.keys.first);
+  }
+  _processedMarkdownCache[key] = processed;
+  return processed;
+}
+
+void _openMarkdownLink(
+  BuildContext context,
+  String? href,
+  ValueChanged<String> onTapWikilink,
+) {
+  if (href == null) return;
+  if (href.startsWith('wikilink://')) {
+    final target = Uri.decodeComponent(href.substring('wikilink://'.length));
+    onTapWikilink(target);
+  } else {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('外部链接: $href')),
+    );
+  }
+}
+
 class FlashcardView extends StatefulWidget {
   final List<NoteCard> cards;
   final int currentIndex;
@@ -33,6 +113,10 @@ class FlashcardView extends StatefulWidget {
 class _FlashcardViewState extends State<FlashcardView> {
   late PageController _pageController;
 
+  /// 程序化跳页（搜索/双链跳转）会触发一次 onPageChanged，这里把它吞掉，
+  /// 否则父级 setState 又反过来打断动画，形成来回抖动。
+  bool _ignoreNextPageCallback = false;
+
   @override
   void initState() {
     super.initState();
@@ -47,15 +131,26 @@ class _FlashcardViewState extends State<FlashcardView> {
     super.didUpdateWidget(oldWidget);
     if (widget.cards.isEmpty) return;
     final target = widget.currentIndex.clamp(0, widget.cards.length - 1);
-    if (_pageController.hasClients) {
-      final currentPage = _pageController.page?.round() ?? target;
-      if (currentPage != target && (oldWidget.currentIndex != widget.currentIndex || oldWidget.cards.length != widget.cards.length)) {
-        _pageController.animateToPage(
-          target,
-          duration: const Duration(milliseconds: 280),
-          curve: Curves.easeOutCubic,
-        );
-      }
+    if (!_pageController.hasClients) return;
+    final currentPage = _pageController.page?.round() ?? target;
+    if (currentPage == target) return;
+    final externalJump = oldWidget.currentIndex != widget.currentIndex ||
+        oldWidget.cards.length != widget.cards.length;
+    if (!externalJump) return;
+    if ((target - currentPage).abs() > 1) {
+      // 跨多张一律硬切：animateToPage 会把途经的每一张卡片都实例化一遍，
+      // 从第 3 张跳到第 150 张时等于瞬间排版上百篇笔记，必然卡死。
+      _ignoreNextPageCallback = true;
+      _pageController.jumpToPage(target);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _ignoreNextPageCallback = false;
+      });
+    } else {
+      _pageController.animateToPage(
+        target,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
     }
   }
 
@@ -109,6 +204,10 @@ class _FlashcardViewState extends State<FlashcardView> {
       physics: const BouncingScrollPhysics(),
       itemCount: widget.cards.length,
       onPageChanged: (index) {
+        if (_ignoreNextPageCallback) {
+          _ignoreNextPageCallback = false;
+          return;
+        }
         HapticFeedback.selectionClick();
         widget.onPageChanged(index);
       },
@@ -150,10 +249,7 @@ class _SingleNoteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final folderColor = AppThemes.folderColor(note.folder);
-    final processedBody = preprocessMarkdownForDisplay(
-      note.body,
-      assetBaseUrl: assetBaseUrl,
-    );
+    final processedBody = _cachedPreprocess(note, assetBaseUrl);
 
     final mdStyle = MarkdownStyleSheet.fromTheme(Theme.of(context)).copyWith(
       p: TextStyle(
@@ -322,36 +418,34 @@ class _SingleNoteCard extends StatelessWidget {
                 ),
                 Divider(height: 1, thickness: 1, color: theme.hair),
                 Expanded(
-                  child: SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 48),
-                    child: processedBody.trim().isEmpty
-                        ? Text(
+                  child: processedBody.trim().isEmpty
+                      ? Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 48),
+                          child: Text(
                             '（这篇笔记暂时没有正文内容）',
                             style: TextStyle(
                               color: theme.muted,
                               fontSize: fontSize,
                             ),
-                          )
-                        : MarkdownBody(
-                            data: processedBody,
-                            selectable: true,
-                            styleSheet: mdStyle,
-                            onTapLink: (text, href, title) {
-                              if (href == null) return;
-                              if (href.startsWith('wikilink://')) {
-                                final target = Uri.decodeComponent(
-                                  href.substring('wikilink://'.length),
-                                );
-                                onTapWikilink(target);
-                              } else {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('外部链接: $href')),
-                                );
-                              }
-                            },
                           ),
-                  ),
+                        )
+                      : processedBody.length > kLongNoteLazyThreshold
+                          ? _LazyMarkdownBody(
+                              data: processedBody,
+                              styleSheet: mdStyle,
+                              onTapWikilink: onTapWikilink,
+                            )
+                          : SingleChildScrollView(
+                              physics: const BouncingScrollPhysics(),
+                              padding: const EdgeInsets.fromLTRB(20, 16, 20, 48),
+                              child: MarkdownBody(
+                                data: processedBody,
+                                selectable: true,
+                                styleSheet: mdStyle,
+                                onTapLink: (text, href, title) =>
+                                    _openMarkdownLink(context, href, onTapWikilink),
+                              ),
+                            ),
                 ),
               ],
             ),
@@ -378,6 +472,58 @@ class _SingleNoteCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 长文正文的分块懒加载容器：只有滚动进屏幕的块才会被解析排版。
+class _LazyMarkdownBody extends StatefulWidget {
+  final String data;
+  final MarkdownStyleSheet styleSheet;
+  final ValueChanged<String> onTapWikilink;
+
+  const _LazyMarkdownBody({
+    required this.data,
+    required this.styleSheet,
+    required this.onTapWikilink,
+  });
+
+  @override
+  State<_LazyMarkdownBody> createState() => _LazyMarkdownBodyState();
+}
+
+class _LazyMarkdownBodyState extends State<_LazyMarkdownBody> {
+  late List<String> _chunks;
+
+  @override
+  void initState() {
+    super.initState();
+    _chunks = splitMarkdownIntoChunks(widget.data);
+  }
+
+  @override
+  void didUpdateWidget(covariant _LazyMarkdownBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.data != widget.data) {
+      _chunks = splitMarkdownIntoChunks(widget.data);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView.builder(
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 48),
+      itemCount: _chunks.length,
+      itemBuilder: (context, index) {
+        return MarkdownBody(
+          data: _chunks[index],
+          selectable: true,
+          styleSheet: widget.styleSheet,
+          onTapLink: (text, href, title) =>
+              _openMarkdownLink(context, href, widget.onTapWikilink),
+        );
+      },
     );
   }
 }

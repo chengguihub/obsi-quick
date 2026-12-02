@@ -7,7 +7,49 @@ import 'package:obsi_quick/models/note.dart';
 import 'package:obsi_quick/services/storage_service.dart';
 import 'package:obsi_quick/services/update_service.dart';
 import 'package:obsi_quick/theme/app_themes.dart';
+import 'package:obsi_quick/widgets/flashcard_view.dart';
 import 'package:obsi_quick/widgets/star_planet_view.dart';
+
+/// 承载 FlashcardView 的测试外壳，用按钮把 currentIndex 推到远处，
+/// 模拟「搜索命中第 N 条后跳转」的场景。
+class _FlashcardHarness extends StatefulWidget {
+  final List<NoteCard> notes;
+
+  const _FlashcardHarness({required this.notes});
+
+  @override
+  State<_FlashcardHarness> createState() => _FlashcardHarnessState();
+}
+
+class _FlashcardHarnessState extends State<_FlashcardHarness> {
+  int _index = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Column(
+        children: [
+          Expanded(
+            child: FlashcardView(
+              cards: widget.notes,
+              currentIndex: _index,
+              theme: AppThemes.byId(AppThemes.defaultThemeId),
+              fontSize: 16,
+              assetBaseUrl: null,
+              onPageChanged: (i) => setState(() => _index = i),
+              onTapWikilink: (_) {},
+              onEditNote: (_) {},
+            ),
+          ),
+          TextButton(
+            onPressed: () => setState(() => _index = 35),
+            child: const Text('跳到35'),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 NoteCard _makeNote(String id, String title, String folder, String body) {
   return NoteCard(
@@ -205,5 +247,113 @@ void main() {
     expect(isNewerVersion('1.1.1', '1.1.0'), isTrue);
     expect(isNewerVersion('1.1.0', '1.1.0'), isFalse);
     expect(isNewerVersion('1.0.9', '1.1.0'), isFalse);
+  });
+
+  test('splitMarkdownIntoChunks keeps fences intact and bounds chunk size', () {
+    final buffer = StringBuffer();
+    for (var i = 0; i < 400; i++) {
+      buffer.writeln('## 小节 $i');
+      buffer.writeln('这是第 $i 段正文，用来占位并撑大体积。' * 6);
+      buffer.writeln();
+      if (i == 50) {
+        buffer.writeln('```dart');
+        buffer.writeln('void main() {}');
+        buffer.writeln();
+        buffer.writeln('// 代码块里的空行不能把块切开');
+        buffer.writeln('```');
+        buffer.writeln();
+      }
+    }
+    final chunks = splitMarkdownIntoChunks(buffer.toString());
+
+    expect(chunks.length, greaterThan(3));
+    // 任何一块都不会无限膨胀，最长不超过硬切阈值。
+    for (final chunk in chunks) {
+      expect(chunk.length, lessThanOrEqualTo(kLongNoteChunkChars * 3));
+    }
+    // 代码块必须完整落在同一块里。
+    final fenced = chunks.where((c) => c.contains('```dart')).toList();
+    expect(fenced.length, 1);
+    expect(fenced.first.contains('void main() {}'), isTrue);
+    expect(fenced.first.contains('代码块里的空行不能把块切开'), isTrue);
+    // 内容不丢。
+    final joined = chunks.join('\n');
+    expect(joined.contains('## 小节 0'), isTrue);
+    expect(joined.contains('## 小节 399'), isTrue);
+  });
+
+  testWidgets('far jump renders target card in a single frame (no long animation)',
+      (tester) async {
+    final notes = List<NoteCard>.generate(
+      40,
+      (i) => _makeNote('n$i.md', '笔记$i', 'Notes', '正文内容 $i'),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: _FlashcardHarness(notes: notes)),
+    );
+    await tester.pump();
+    expect(find.text('笔记0'), findsOneWidget);
+    expect(find.text('笔记35'), findsNothing);
+
+    await tester.tap(find.text('跳到35'));
+    // 只推进一帧：跨多页走的是 jumpToPage，不需要 280ms 的翻页动画。
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('笔记35'), findsOneWidget);
+    // 途经的中间卡片不应该被渲染出来（渲染了就等于排版了上百篇笔记）。
+    expect(find.text('笔记20'), findsNothing);
+  });
+
+  testWidgets('long note body falls back to chunked lazy rendering', (tester) async {
+    final longBody = List<String>.generate(
+      1200,
+      (i) => '## 段落 $i\n\n这是很长的一段正文内容，用来验证分块渲染，并且把体积撑到阈值以上。',
+    ).join('\n\n');
+    final notes = [
+      _makeNote('long.md', '超长笔记', '90_旧库归档', longBody),
+    ];
+
+    await tester.pumpWidget(
+      MaterialApp(home: _FlashcardHarness(notes: notes)),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(longBody.length, greaterThan(kLongNoteLazyThreshold));
+    expect(find.text('超长笔记'), findsOneWidget);
+    // 首屏只渲染前几块，后面的段落不应该一次性全部建出来。
+    expect(find.text('段落 0'), findsOneWidget);
+    expect(find.text('段落 1199'), findsNothing);
+  });
+
+  testWidgets('search hit outside featured scope widens to full library',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = await StorageService.create();
+    final notes = [
+      _makeNote('a.md', '精选一', '1_我的观点与原则', '这句话在精选池里'),
+      _makeNote('b.md', '全库二', '90_旧库归档', '这句只在全库里'),
+    ];
+    await storage.saveCachedNotes(notes);
+    await storage.setScope('featured');
+    await storage.setFeaturedIds(['a.md']);
+
+    await tester.pumpWidget(ObsiQuickApp(storage: storage));
+    await tester.pump();
+    expect(find.text('精选一'), findsOneWidget);
+
+    await tester.tap(find.text('搜索'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '只在全库');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('全库二').last);
+    await tester.pumpAndSettle();
+
+    // 跳转前自动把范围放宽到全库 + 全部目录，否则点了没有任何反应。
+    expect(storage.scope, 'all');
+    expect(find.text('全部'), findsOneWidget);
+    expect(find.text('全库二'), findsWidgets);
   });
 }

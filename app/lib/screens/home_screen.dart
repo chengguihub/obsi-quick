@@ -224,17 +224,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void _jumpToNote(NoteCard note) {
     var deck = _deckCards;
     var idx = deck.indexWhere((c) => c.id == note.id);
-    if (idx < 0 && _selectedFolder != '全部') {
-      _selectedFolder = '全部';
-      widget.storage.setSelectedFolder('全部');
-      idx = _allNotes.indexWhere((c) => c.id == note.id);
+    if (idx < 0) {
+      // 搜索 / 双链 / 速记命中的笔记可能不在当前「精选 + 某目录」的范围里，
+      // 这时直接把范围放宽到全库全部目录，否则点了没任何反应（看起来像卡死）。
+      if (_scope != 'all' || _selectedFolder != '全部') {
+        widget.storage.setScope('all');
+        widget.storage.setSelectedFolder('全部');
+        setState(() {
+          _scope = 'all';
+          _selectedFolder = '全部';
+        });
+      }
+      deck = _deckCards;
+      idx = deck.indexWhere((c) => c.id == note.id);
     }
-    if (idx >= 0) {
-      setState(() {
-        _showStarPlanet = false;
-        _currentIndex = idx;
-      });
-    }
+    if (idx < 0) return;
+    setState(() {
+      _showStarPlanet = false;
+      _currentIndex = idx;
+    });
   }
 
   void _handleWikilinkTap(String targetTitle) {
