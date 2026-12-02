@@ -37,6 +37,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   List<NoteCard> _allNotes = [];
   GraphData _graphData = const GraphData(nodes: [], edges: []);
   late String _selectedFolder;
+  late String _scope;
+  List<String> _featuredIds = const [];
   late List<String> _bottomBarItems;
   late bool _showQuickAdd;
   int _currentIndex = 0;
@@ -54,6 +56,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _selectedFolder = widget.storage.selectedFolder;
+    _scope = widget.storage.scope;
+    _featuredIds = widget.storage.featuredIds;
     _bottomBarItems = widget.storage.bottomBarItems;
     _showQuickAdd = widget.storage.showQuickAddButton;
     _lastSync = widget.storage.lastSync;
@@ -125,13 +129,45 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return list;
   }
 
+  List<NoteCard> get _featuredNotes {
+    if (_featuredIds.isEmpty) return _allNotes;
+    final ids = _featuredIds.toSet();
+    final picked = _allNotes.where((n) => ids.contains(n.id)).toList();
+    return picked.isEmpty ? _allNotes : picked;
+  }
+
   List<NoteCard> get _deckCards {
+    final base = _scope == 'featured' ? _featuredNotes : _allNotes;
     if (_selectedFolder == '全部') {
-      return _allNotes;
+      return base;
     }
-    final filtered =
-        _allNotes.where((n) => n.folder == _selectedFolder).toList();
-    return filtered.isNotEmpty ? filtered : _allNotes;
+    final filtered = base.where((n) => n.folder == _selectedFolder).toList();
+    return filtered.isNotEmpty ? filtered : base;
+  }
+
+  /// 左上角「精选 / 全部」切换（网页版顶部那颗 scope 按钮的同款行为）。
+  void _toggleScope() {
+    final next = _scope == 'featured' ? 'all' : 'featured';
+    final count = next == 'featured' ? _featuredNotes.length : _allNotes.length;
+    HapticFeedback.selectionClick();
+    widget.storage.setScope(next);
+    widget.storage.setSelectedFolder('全部');
+    setState(() {
+      _scope = next;
+      _selectedFolder = '全部';
+      _currentIndex = 0;
+      _showStarPlanet = false;
+    });
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            next == 'featured' ? '已切到精选：$count 篇' : '已切到全部：$count 篇',
+          ),
+          duration: const Duration(milliseconds: 1200),
+        ),
+      );
   }
 
   Future<void> _silentSync({bool manual = false}) async {
@@ -142,6 +178,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         await _api.refreshRemote();
       }
       final cards = await _api.fetchAllCards(scope: 'all');
+      var featuredIds = _featuredIds;
+      try {
+        // 服务端按 FEATURED_FOLDERS 划精选池；拉失败就沿用上次结果，不影响全库同步。
+        final featured = await _api.fetchAllCards(scope: 'featured');
+        featuredIds = featured.map((c) => c.id).toList();
+        await widget.storage.setFeaturedIds(featuredIds);
+      } catch (_) {
+        // keep previous featured set
+      }
       GraphData graph;
       try {
         graph = await _api.fetchGraph();
@@ -161,6 +206,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       setState(() {
         _allNotes = cards;
         _graphData = graph;
+        _featuredIds = featuredIds;
         _lastSync = ts;
         if (_currentIndex >= _deckCards.length) {
           _currentIndex = math.max(0, _deckCards.length - 1);
@@ -354,8 +400,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     borderRadius: BorderRadius.circular(14),
                     onTap: () {
                       widget.storage.setSelectedFolder(f);
+                      widget.storage.setScope('all');
                       setState(() {
                         _selectedFolder = f;
+                        _scope = 'all';
                         _showStarPlanet = false;
                         _currentIndex = 0;
                       });
@@ -542,22 +590,39 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              _showStarPlanet ? '3D 星图（附属）' : '快曜',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: theme.ink,
-                                fontSize: 17,
-                                fontWeight: FontWeight.w700,
-                              ),
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    _showStarPlanet ? '3D 星图' : '快曜',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: theme.ink,
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                if (!_showStarPlanet) ...[
+                                  const SizedBox(width: 8),
+                                  _ScopeChip(
+                                    key: const Key('scope-toggle'),
+                                    theme: theme,
+                                    featured: _scope == 'featured',
+                                    onTap: _toggleScope,
+                                  ),
+                                ],
+                              ],
                             ),
                             Text(
                               _showStarPlanet
                                   ? '共 ${_graphData.nodes.length} 颗星 · 拖拽旋转 / 双指缩放'
                                   : deck.isEmpty
                                       ? '离线就绪'
-                                      : '${_selectedFolder == "全部" ? "全部" : _selectedFolder} · ${safeIdx + 1} / ${deck.length}',
+                                      : _scope == 'featured'
+                                          ? '精选 · ${safeIdx + 1} / ${deck.length}'
+                                          : '${_selectedFolder == "全部" ? "全部" : _selectedFolder} · ${safeIdx + 1} / ${deck.length}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -821,6 +886,57 @@ class _BottomPillBar extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// 左上角「精选 / 全部」范围切换（复刻网页版顶部那颗 scope 按钮）。
+class _ScopeChip extends StatelessWidget {
+  final AppThemeSpec theme;
+  final bool featured;
+  final VoidCallback onTap;
+
+  const _ScopeChip({
+    super.key,
+    required this.theme,
+    required this.featured,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final label = featured ? '精选' : '全部';
+    final color = featured ? theme.accent : theme.muted;
+    return Tooltip(
+      message: featured ? '当前只看精选池，点击切到全部笔记' : '当前看全部笔记，点击切到精选池',
+      child: Material(
+        color: featured
+            ? alphaColor(theme.accent, theme.isDark ? 0.18 : 0.12)
+            : theme.surfaceSub,
+        borderRadius: BorderRadius.circular(999),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(Icons.swap_horiz_rounded, size: 13, color: color),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

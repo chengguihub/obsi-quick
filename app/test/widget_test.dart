@@ -127,6 +127,40 @@ void main() {
     // 同步按钮已移到右上角：底部栏不再有「同步」文字，顶栏出现云同步图标。
     expect(find.text('同步'), findsNothing);
     expect(find.byIcon(Icons.cloud_off_outlined), findsOneWidget);
+    // 左上角恢复「精选 / 全部」范围切换，默认全部。
+    expect(find.byKey(const Key('scope-toggle')), findsOneWidget);
+    expect(find.text('全部'), findsOneWidget);
+  });
+
+  testWidgets('scope chip toggles between 精选 and 全部', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = await StorageService.create();
+    await tester.pumpWidget(ObsiQuickApp(storage: storage));
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('scope-toggle')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.pumpAndSettle();
+
+    expect(find.text('精选'), findsOneWidget);
+    expect(find.text('全部'), findsNothing);
+    expect(storage.scope, 'featured');
+  });
+
+  test('scope defaults to all and featured ids persist', () async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = await StorageService.create();
+    expect(storage.scope, 'all');
+    expect(storage.featuredIds, isEmpty);
+
+    await storage.setScope('featured');
+    await storage.setFeaturedIds(['a.md', 'b.md']);
+    expect(storage.scope, 'featured');
+    expect(storage.featuredIds, ['a.md', 'b.md']);
+
+    await storage.setScope('bogus');
+    expect(storage.scope, 'all');
   });
 
   test('StorageService persists customizable bottom bar and inbox folder', () async {

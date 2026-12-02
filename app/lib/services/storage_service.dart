@@ -9,6 +9,7 @@ class StorageService {
   static const String _keyThemeId = 'obsi_quick_theme_id';
   static const String _keyFontSize = 'obsi_quick_font_size';
   static const String _keyScope = 'obsi_quick_scope';
+  static const String _keyFeaturedIds = 'obsi_quick_featured_ids';
   static const String _keyNotesCache = 'obsi_quick_notes_cache_v1';
   static const String _keyLastSync = 'obsi_quick_last_sync';
   static const String _keyInboxDraftTitle = 'obsi_quick_inbox_draft_title';
@@ -61,8 +62,18 @@ class StorageService {
   Future<void> setFontSize(double value) =>
       _prefs.setDouble(_keyFontSize, value.clamp(14.0, 22.0));
 
-  String get scope => _prefs.getString(_keyScope) ?? 'featured';
-  Future<void> setScope(String value) => _prefs.setString(_keyScope, value);
+  /// 'featured' = 服务端 FEATURED_FOLDERS 划出的精选池，'all' = 全库。
+  /// 默认给 all：v1.2.0 期间精选切换被删过，老用户升级后不该突然只剩十几篇。
+  String get scope =>
+      _prefs.getString(_keyScope) == 'featured' ? 'featured' : 'all';
+  Future<void> setScope(String value) =>
+      _prefs.setString(_keyScope, value == 'featured' ? 'featured' : 'all');
+
+  /// 精选池里那些笔记的 id（由服务端 /api/cards?scope=featured 决定，用于离线筛选）。
+  List<String> get featuredIds =>
+      _prefs.getStringList(_keyFeaturedIds) ?? const <String>[];
+  Future<void> setFeaturedIds(List<String> ids) =>
+      _prefs.setStringList(_keyFeaturedIds, ids);
 
   String? get lastSync => _prefs.getString(_keyLastSync);
   Future<void> setLastSync(String value) =>
