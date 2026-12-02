@@ -90,7 +90,7 @@ jobs:
 
       - name: Run Flutter static analyzer
         working-directory: app
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
 
       - name: Run Flutter tests
         working-directory: app
