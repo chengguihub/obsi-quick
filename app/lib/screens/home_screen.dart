@@ -452,6 +452,32 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       );
   }
 
+  Future<void> _handleSyncTap() async {
+    if (!_api.isConfigured) {
+      await _openSettings();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('请先配置服务端地址')),
+      );
+      return;
+    }
+    HapticFeedback.selectionClick();
+    try {
+      await _silentSync(manual: true);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text('同步完成：共 ${_allNotes.length} 篇笔记')),
+        );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('同步失败：$e')));
+    }
+  }
+
   Future<void> _openSettings() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -509,64 +535,61 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ),
                 // Top title & action bar
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 10, 4),
+                  padding: const EdgeInsets.fromLTRB(16, 6, 8, 4),
                   child: Row(
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Text(
-                                _showStarPlanet ? '3D 星图（附属）' : '快曜',
-                                style: TextStyle(
-                                  color: theme.ink,
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _showStarPlanet ? '3D 星图（附属）' : '快曜',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: theme.ink,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
                               ),
-                              if (_syncing) ...[
-                                const SizedBox(width: 8),
-                                SizedBox(
-                                  width: 12,
-                                  height: 12,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 1.8,
-                                    color: theme.accent,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          Text(
-                            _showStarPlanet
-                                ? '共 ${_graphData.nodes.length} 颗星 · 拖拽旋转 / 双指缩放'
-                                : deck.isEmpty
-                                    ? '离线就绪'
-                                    : '${_selectedFolder == "全部" ? "全部" : _selectedFolder} · ${safeIdx + 1} / ${deck.length}',
-                            style: TextStyle(
-                              color: theme.muted,
-                              fontSize: 11.5,
                             ),
-                          ),
-                        ],
+                            Text(
+                              _showStarPlanet
+                                  ? '共 ${_graphData.nodes.length} 颗星 · 拖拽旋转 / 双指缩放'
+                                  : deck.isEmpty
+                                      ? '离线就绪'
+                                      : '${_selectedFolder == "全部" ? "全部" : _selectedFolder} · ${safeIdx + 1} / ${deck.length}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: theme.muted,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      const Spacer(),
-                      IconButton(
+                      const SizedBox(width: 4),
+                      _TopSyncButton(
+                        theme: theme,
+                        syncing: _syncing,
+                        lastSync: _lastSync,
+                        configured: _api.isConfigured,
+                        onTap: _handleSyncTap,
+                      ),
+                      _TopIconButton(
                         onPressed: () =>
                             setState(() => _showStarPlanet = !_showStarPlanet),
                         tooltip: _showStarPlanet ? '返回闪卡' : '3D 星图',
-                        icon: Icon(
-                          _showStarPlanet
-                              ? Icons.style_rounded
-                              : Icons.public_rounded,
-                          color: _showStarPlanet ? theme.accent : theme.ink,
-                        ),
+                        icon: _showStarPlanet
+                            ? Icons.style_rounded
+                            : Icons.public_rounded,
+                        color: _showStarPlanet ? theme.accent : theme.ink,
                       ),
-                      IconButton(
+                      _TopIconButton(
                         onPressed: _openSettings,
                         tooltip: '设置',
-                        icon: Icon(Icons.tune_rounded, color: theme.ink),
+                        icon: Icons.tune_rounded,
+                        color: theme.ink,
                       ),
                     ],
                   ),
@@ -609,7 +632,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 selectedFolder: _selectedFolder,
                 showStarPlanet: _showStarPlanet,
                 showQuickAdd: _showQuickAdd,
-                syncing: _syncing,
                 onAction: (actionId) async {
                   switch (actionId) {
                     case 'search':
@@ -617,26 +639,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       break;
                     case 'folders':
                       _openFoldersSheet();
-                      break;
-                    case 'sync':
-                      if (!_api.isConfigured) {
-                        _openSettings();
-                        return;
-                      }
-                      try {
-                        await _silentSync(manual: true);
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('同步完成：共 ${_allNotes.length} 篇笔记'),
-                          ),
-                        );
-                      } catch (e) {
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('同步失败：$e')),
-                        );
-                      }
                       break;
                     case 'graph':
                       setState(() => _showStarPlanet = !_showStarPlanet);
@@ -704,7 +706,6 @@ class _BottomPillBar extends StatelessWidget {
   final String selectedFolder;
   final bool showStarPlanet;
   final bool showQuickAdd;
-  final bool syncing;
   final ValueChanged<String> onAction;
   final VoidCallback onAddInbox;
 
@@ -714,7 +715,6 @@ class _BottomPillBar extends StatelessWidget {
     required this.selectedFolder,
     required this.showStarPlanet,
     required this.showQuickAdd,
-    required this.syncing,
     required this.onAction,
     required this.onAddInbox,
   });
@@ -739,14 +739,6 @@ class _BottomPillBar extends StatelessWidget {
           icon: Icons.folder_outlined,
           label: folderLabel,
           active: selectedFolder != '全部',
-          theme: theme,
-          onTap: () => onAction(id),
-        );
-      case 'sync':
-        return _PillAction(
-          icon: Icons.sync_rounded,
-          label: syncing ? '同步中' : '同步',
-          active: syncing,
           theme: theme,
           onTap: () => onAction(id),
         );
@@ -829,6 +821,109 @@ class _BottomPillBar extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _TopIconButton extends StatelessWidget {
+  final VoidCallback onPressed;
+  final String tooltip;
+  final IconData icon;
+  final Color color;
+
+  const _TopIconButton({
+    required this.onPressed,
+    required this.tooltip,
+    required this.icon,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      onPressed: onPressed,
+      tooltip: tooltip,
+      visualDensity: VisualDensity.compact,
+      constraints: const BoxConstraints.tightFor(width: 38, height: 40),
+      padding: EdgeInsets.zero,
+      icon: Icon(icon, size: 21, color: color),
+    );
+  }
+}
+
+/// 同步按钮（原底部快捷栏「同步」）现在固定在首页右上角：
+/// 点击手动全量同步，同步中显示转圈，从未同步成功时带一个小圆点提示。
+class _TopSyncButton extends StatelessWidget {
+  final AppThemeSpec theme;
+  final bool syncing;
+  final String? lastSync;
+  final bool configured;
+  final VoidCallback onTap;
+
+  const _TopSyncButton({
+    required this.theme,
+    required this.syncing,
+    required this.lastSync,
+    required this.configured,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final neverSynced = configured && lastSync == null;
+    final message = syncing
+        ? '正在同步…'
+        : !configured
+            ? '未连接服务端，点击去设置'
+            : lastSync == null
+                ? '点击同步（尚未同步过）'
+                : '点击同步（上次 $lastSync）';
+
+    return Tooltip(
+      message: message,
+      child: InkResponse(
+        onTap: syncing ? null : onTap,
+        radius: 22,
+        child: SizedBox(
+          width: 38,
+          height: 40,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              if (syncing)
+                SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: theme.accent,
+                  ),
+                )
+              else
+                Icon(
+                  configured
+                      ? Icons.cloud_sync_outlined
+                      : Icons.cloud_off_outlined,
+                  size: 21,
+                  color: configured ? theme.ink : theme.muted,
+                ),
+              if (neverSynced)
+                Positioned(
+                  right: 7,
+                  top: 9,
+                  child: Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: theme.accent,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -55,7 +55,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   static const Map<String, ({String label, IconData icon})> _actionMetas = {
     'search': (label: '搜索', icon: Icons.search_rounded),
     'folders': (label: '目录', icon: Icons.folder_outlined),
-    'sync': (label: '同步', icon: Icons.sync_rounded),
     'graph': (label: '3D 星图', icon: Icons.auto_awesome_outlined),
     'random': (label: '漫游', icon: Icons.shuffle_rounded),
     'theme': (label: '主题', icon: Icons.palette_outlined),
@@ -395,6 +394,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Text(
                 '已启用的底部按钮（1～4 个，可调整顺序）',
                 style: TextStyle(color: theme.muted, fontSize: 12.5),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Icon(Icons.cloud_sync_outlined,
+                      size: 14, color: alphaColor(theme.muted, 0.9)),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      '同步按钮已移到首页右上角（云朵图标），底部栏不再占用位置',
+                      style: TextStyle(
+                        color: alphaColor(theme.muted, 0.9),
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 8),
               ...List.generate(_bottomBarItems.length, (i) {

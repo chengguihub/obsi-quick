@@ -20,16 +20,16 @@ class StorageService {
   static const String _keyInboxFolder = 'obsi_quick_inbox_folder';
   static const String _keySelectedFolder = 'obsi_quick_selected_folder';
 
+  /// 同步按钮已固定在首页右上角，不再占用底部快捷栏，
+  /// 因此 'sync' 已从可选列表移除（旧版本已保存的 'sync' 会在读取时被自动过滤）。
   static const List<String> defaultBottomBarItems = [
     'search',
     'folders',
-    'sync',
   ];
 
   static const List<String> allBottomBarActionIds = [
     'search',
     'folders',
-    'sync',
     'graph',
     'random',
     'theme',

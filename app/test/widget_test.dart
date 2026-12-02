@@ -124,13 +124,15 @@ void main() {
     expect(find.text('暂无可阅读的笔记卡片'), findsOneWidget);
     expect(find.text('搜索'), findsOneWidget);
     expect(find.text('目录'), findsOneWidget);
-    expect(find.text('同步'), findsOneWidget);
+    // 同步按钮已移到右上角：底部栏不再有「同步」文字，顶栏出现云同步图标。
+    expect(find.text('同步'), findsNothing);
+    expect(find.byIcon(Icons.cloud_off_outlined), findsOneWidget);
   });
 
   test('StorageService persists customizable bottom bar and inbox folder', () async {
     SharedPreferences.setMockInitialValues({});
     final storage = await StorageService.create();
-    expect(storage.bottomBarItems, ['search', 'folders', 'sync']);
+    expect(storage.bottomBarItems, ['search', 'folders']);
     expect(storage.inboxFolder, 'Inbox');
     expect(storage.showQuickAddButton, isTrue);
 
@@ -141,6 +143,26 @@ void main() {
     expect(storage.bottomBarItems, ['folders', 'graph', 'theme']);
     expect(storage.inboxFolder, 'QuickNotes');
     expect(storage.showQuickAddButton, isFalse);
+  });
+
+  test('legacy bottom bar with sync migrates to top-bar-only sync', () async {
+    SharedPreferences.setMockInitialValues({
+      'obsi_quick_bottom_bar_items': <String>[
+        'search',
+        'folders',
+        'sync',
+      ],
+    });
+    final storage = await StorageService.create();
+    expect(storage.bottomBarItems, ['search', 'folders']);
+    expect(StorageService.allBottomBarActionIds.contains('sync'), isFalse);
+
+    // 只剩 sync 一项的旧配置会回落到默认项，避免出现空底栏。
+    SharedPreferences.setMockInitialValues({
+      'obsi_quick_bottom_bar_items': <String>['sync'],
+    });
+    final onlySync = await StorageService.create();
+    expect(onlySync.bottomBarItems, ['search', 'folders']);
   });
 
   test('isNewerVersion compares semantic version tags accurately', () {
