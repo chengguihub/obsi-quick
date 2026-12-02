@@ -1262,10 +1262,6 @@
         </div>
         <div id="search-cats" class="seg-tabs">
           <button class="seg-tab active" data-cat="全部">全部</button>
-          <button class="seg-tab" data-cat="观点原则">观点原则</button>
-          <button class="seg-tab" data-cat="好比喻">好比喻</button>
-          <button class="seg-tab" data-cat="收件箱">收件箱</button>
-          <button class="seg-tab" data-cat="旧库归档">归档</button>
         </div>
         <div id="search-results" class="ios-group"></div>
       </div>
@@ -1386,15 +1382,11 @@
     };
 
     const FOLDER_MAP = {
-      "1_我的观点与原则": "观点与原则",
-      "2_现成话与好比喻": "好比喻",
-      "0_收件箱": "收件箱",
-      "90_旧库归档": "归档",
       "根目录": "总览"
     };
 
-    const FEATURED_SET = new Set(["1_我的观点与原则", "2_现成话与好比喻", "0_收件箱", "根目录"]);
-    const FEATURED_RANK = { "1_我的观点与原则": 0, "2_现成话与好比喻": 1, "0_收件箱": 2, "根目录": 3 };
+    const FEATURED_SET = new Set();
+    const FEATURED_RANK = {};
     const CACHE_KEY = "ob_cards_cache_v1";
     const EDIT_DRAFT_KEY = "ob_edit_draft_v1";
     const INBOX_DRAFT_KEY = "ob_inbox_draft_v1";
@@ -2228,14 +2220,21 @@
     // 0ms 纯内存本地搜索（不再每次弹抽屉发公网请求）
     function runSearch() {
       const q = $("search-input").value.trim().toLowerCase();
+      const folderCounts = new Map();
+      for (const n of appState.allNotes) {
+        folderCounts.set(n.folder, (folderCounts.get(n.folder) || 0) + 1);
+      }
+      const dynamicCats = ["全部", ...Array.from(folderCounts.keys()).sort((a, b) => (folderCounts.get(b) || 0) - (folderCounts.get(a) || 0)).slice(0, 8)];
+      if (!dynamicCats.includes(appState.searchCat)) appState.searchCat = "全部";
+      $("search-cats").innerHTML = dynamicCats.map(c => `
+        <button class="seg-tab ${appState.searchCat === c ? 'active' : ''}" data-cat="${esc(c)}">${esc(cleanFolder(c))}</button>
+      `).join("");
+
       const cat = appState.searchCat;
       const hits = [];
 
       for (const n of appState.allNotes) {
-        if (cat === "观点原则" && n.folder !== "1_我的观点与原则") continue;
-        if (cat === "好比喻" && n.folder !== "2_现成话与好比喻") continue;
-        if (cat === "收件箱" && n.folder !== "0_收件箱") continue;
-        if (cat === "旧库归档" && n.folder !== "90_旧库归档") continue;
+        if (cat !== "全部" && n.folder !== cat) continue;
 
         const tl = (n.title || "").toLowerCase();
         const bl = (n.body || "").toLowerCase();
@@ -2276,7 +2275,7 @@
 
     // 0ms 纯内存判断总表
     function runBase() {
-      const allRows = appState.allNotes.filter(n => n.folder === "1_我的观点与原则");
+      const allRows = appState.allNotes;
       const statuses = Array.from(new Set(allRows.map(r => r.status).filter(Boolean))).sort();
       const allStatuses = ["全部", ...statuses];
       if (!allStatuses.includes(appState.baseStatus)) appState.baseStatus = "全部";
@@ -2327,25 +2326,13 @@
     const graphView = (() => {
       const DARK_STYLES = new Set(["obsidian-own", "warm-dark", "pine-dark", "oled-dark"]);
       const FOLDER_COLORS_LIGHT = {
-        "1_我的观点与原则": "#007AFF",
-        "2_现成话与好比喻": "#10B981",
-        "0_收件箱": "#F97316",
-        "根目录": "#8B5CF6",
-        "90_旧库归档": "#94A3B8"
+        "根目录": "#8B5CF6"
       };
       const FOLDER_COLORS_DARK = {
-        "1_我的观点与原则": "#38BDF8",
-        "2_现成话与好比喻": "#34D399",
-        "0_收件箱": "#FB923C",
-        "根目录": "#A78BFA",
-        "90_旧库归档": "#64748B"
+        "根目录": "#A78BFA"
       };
       const LEGEND_KEYS = [
-        ["根目录", "总览"],
-        ["1_我的观点与原则", "观点原则"],
-        ["2_现成话与好比喻", "好比喻"],
-        ["0_收件箱", "收件箱"],
-        ["90_旧库归档", "归档"]
+        ["根目录", "总览"]
       ];
 
       let mode = "linked"; // linked | all | local
@@ -2378,7 +2365,7 @@
       const isDark = () => DARK_STYLES.has(appState.style);
       const colorForFolder = (folder) => {
         const pal = isDark() ? FOLDER_COLORS_DARK : FOLDER_COLORS_LIGHT;
-        return pal[folder] || pal["90_旧库归档"];
+        return pal[folder] || "#94A3B8";
       };
 
       function buildFullGraph(notesList) {

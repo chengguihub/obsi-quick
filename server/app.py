@@ -30,6 +30,17 @@ APP_API_TOKEN = os.environ.get("APP_API_TOKEN", "").strip()
 REQUIRE_API_TOKEN = os.environ.get("REQUIRE_API_TOKEN", "false").lower() == "true"
 ALLOW_PROXY_COOKIE = os.environ.get("ALLOW_PROXY_COOKIE", "true").lower() == "true"
 UPDATE_GITHUB_REPO = os.environ.get("UPDATE_GITHUB_REPO", "chengguihub/obsi-quick").strip() or "chengguihub/obsi-quick"
+INBOX_FOLDER = os.environ.get("INBOX_FOLDER", "Inbox").strip().strip("/") or "Inbox"
+FEATURED_FOLDERS = {
+    item.strip()
+    for item in os.environ.get("FEATURED_FOLDERS", "").split(",")
+    if item.strip()
+}
+EXCLUDED_PREFIXES = tuple(
+    item.strip()
+    for item in os.environ.get("EXCLUDED_PREFIXES", ".obsidian/,.obsidian-mcp/").split(",")
+    if item.strip()
+)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, "static")
@@ -51,9 +62,6 @@ _cache: Dict[str, Any] = {
     "asset_by_name": {},  # lower basename -> full path
     "last_sync": None,
 }
-
-FEATURED_FOLDERS = {"1_我的观点与原则", "2_现成话与好比喻", "0_收件箱", "根目录"}
-EXCLUDED_PREFIXES = ("99_模板/", ".obsidian/", ".obsidian-mcp/")
 
 
 def parse_frontmatter(raw_text: str) -> Tuple[Dict[str, Any], str]:
@@ -113,14 +121,7 @@ def build_note_record(path: str, raw_text: str, etag: str, last_modified: Any) -
     fld = folder_of(path)
     status = str(meta.get("状态") or "").strip()
     if not status:
-        if fld == "0_收件箱":
-            status = "收件箱"
-        elif fld == "2_现成话与好比喻":
-            status = "好比喻"
-        elif fld == "根目录":
-            status = "索引"
-        else:
-            status = "笔记"
+        status = "索引" if fld == "根目录" else "笔记"
     permanent_val = meta.get("常驻")
     if isinstance(permanent_val, bool):
         permanent = "是" if permanent_val else "否"
@@ -274,6 +275,7 @@ class NoteUpdateReq(BaseModel):
 class InboxCreateReq(BaseModel):
     title: Optional[str] = ""
     content: str
+    folder: Optional[str] = None
 
 
 def card_payload(n: Dict[str, Any]) -> Dict[str, Any]:
@@ -317,24 +319,17 @@ def refresh():
 def get_cards(scope: str = Query("featured")):
     with _lock:
         notes = list(_cache["notes"].values())
-    if scope == "featured":
+    if scope == "featured" and FEATURED_FOLDERS:
         picked = [
             n for n in notes
-            if n["folder"] in FEATURED_FOLDERS and not n["title"].startswith("00_更新日志")
+            if n["folder"] in FEATURED_FOLDERS
         ]
         if not picked:
-            picked = notes
-        folder_rank = {
-            "1_我的观点与原则": 0,
-            "2_现成话与好比喻": 1,
-            "0_收件箱": 2,
-            "根目录": 3,
-        }
-        picked.sort(key=lambda x: (folder_rank.get(x["folder"], 9), -x["ts"]))
+            picked = list(notes)
     else:
         picked = list(notes)
-        picked.sort(key=lambda x: x["ts"], reverse=True)
 
+    picked.sort(key=lambda x: x["ts"], reverse=True)
     return {"total": len(picked), "cards": [card_payload(n) for n in picked]}
 
 
@@ -386,18 +381,12 @@ def search_notes(q: str = Query(""), cat: str = Query("全部")):
     with _lock:
         notes = list(_cache["notes"].values())
 
+    cat_clean = cat.strip()
+
     def cat_ok(n: Dict[str, Any]) -> bool:
-        if cat == "全部":
+        if not cat_clean or cat_clean == "全部":
             return True
-        if cat == "观点原则":
-            return n["folder"] == "1_我的观点与原则"
-        if cat == "好比喻":
-            return n["folder"] == "2_现成话与好比喻"
-        if cat == "收件箱":
-            return n["folder"] == "0_收件箱"
-        if cat == "旧库归档":
-            return n["folder"] == "90_旧库归档"
-        return True
+        return n["folder"] == cat_clean
 
     hits = []
     for n in notes:
@@ -428,9 +417,13 @@ def search_notes(q: str = Query(""), cat: str = Query("全部")):
 
 
 @app.get("/api/base")
-def get_base(status: str = Query("全部")):
+def get_base(status: str = Query("全部"), folder: str = Query("")):
+    folder_clean = folder.strip()
     with _lock:
-        all_rows = [n for n in _cache["notes"].values() if n["folder"] == "1_我的观点与原则"]
+        all_rows = [
+            n for n in _cache["notes"].values()
+            if not folder_clean or n["folder"] == folder_clean
+        ]
     statuses = sorted({r["status"] for r in all_rows if r.get("status")})
     rows = all_rows if status == "全部" else [n for n in all_rows if n["status"] == status]
     rows.sort(key=lambda x: x["ts"], reverse=True)
@@ -502,10 +495,17 @@ def create_inbox_note(req: InboxCreateReq):
     if not raw_title:
         raw_title = f"速记_{now_cst.strftime('%Y%m%d_%H%M%S')}"
 
-    key = f"0_收件箱/{raw_title}.md"
+    target_folder = (req.folder or "").strip().strip("/")
+    if target_folder:
+        if ".." in target_folder or "\\" in target_folder:
+            raise HTTPException(status_code=400, detail="非法的目录名称")
+    else:
+        target_folder = INBOX_FOLDER
+
+    key = f"{target_folder}/{raw_title}.md"
     with _lock:
         if key in _cache["notes"]:
-            key = f"0_收件箱/{raw_title}_{now_cst.strftime('%H%M%S')}.md"
+            key = f"{target_folder}/{raw_title}_{now_cst.strftime('%H%M%S')}.md"
 
     frontmatter = f"---\n创建时间: {now_cst.strftime('%Y-%m-%d %H:%M')}\n来源: 手机速记\n---\n\n"
     full_md = frontmatter + body + "\n"

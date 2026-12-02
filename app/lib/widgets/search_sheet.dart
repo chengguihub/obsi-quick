@@ -22,13 +22,15 @@ class _SearchSheetState extends State<SearchSheet> {
   final TextEditingController _controller = TextEditingController();
   String _selectedCat = '全部';
 
-  static const List<String> _cats = [
-    '全部',
-    '观点原则',
-    '好比喻',
-    '收件箱',
-    '旧库归档',
-  ];
+  List<String> get _cats {
+    final counts = <String, int>{};
+    for (final n in widget.allNotes) {
+      counts[n.folder] = (counts[n.folder] ?? 0) + 1;
+    }
+    final folders = counts.keys.toList()
+      ..sort((a, b) => (counts[b] ?? 0).compareTo(counts[a] ?? 0));
+    return ['全部', ...folders];
+  }
 
   @override
   void dispose() {
@@ -37,18 +39,8 @@ class _SearchSheetState extends State<SearchSheet> {
   }
 
   bool _matchesCategory(NoteCard n) {
-    switch (_selectedCat) {
-      case '观点原则':
-        return n.folder == '1_我的观点与原则';
-      case '好比喻':
-        return n.folder == '2_现成话与好比喻';
-      case '收件箱':
-        return n.folder == '0_收件箱';
-      case '旧库归档':
-        return n.folder == '90_旧库归档';
-      default:
-        return true;
-    }
+    if (_selectedCat == '全部') return true;
+    return n.folder == _selectedCat;
   }
 
   List<NoteCard> _runSearch() {
@@ -58,7 +50,7 @@ class _SearchSheetState extends State<SearchSheet> {
     for (final n in widget.allNotes) {
       if (!_matchesCategory(n)) continue;
       if (q.isEmpty) {
-        scored.add((score: n.isFeatured ? 2 : 0, note: n));
+        scored.add((score: 0, note: n));
         continue;
       }
       final titleL = n.title.toLowerCase();
@@ -68,7 +60,6 @@ class _SearchSheetState extends State<SearchSheet> {
       if (!titleHit && !bodyHit) continue;
       final score = (titleL == q ? 20 : 0) +
           (titleHit ? 10 : 0) +
-          (n.isFeatured ? 2 : 0) +
           (bodyHit ? 1 : 0);
       scored.add((score: score, note: n));
     }
@@ -79,6 +70,10 @@ class _SearchSheetState extends State<SearchSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final cats = _cats;
+    if (!cats.contains(_selectedCat)) {
+      _selectedCat = '全部';
+    }
     final results = _runSearch();
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
@@ -144,10 +139,10 @@ class _SearchSheetState extends State<SearchSheet> {
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               scrollDirection: Axis.horizontal,
-              itemCount: _cats.length,
+              itemCount: cats.length,
               separatorBuilder: (_, __) => const SizedBox(width: 8),
               itemBuilder: (context, idx) {
-                final cat = _cats[idx];
+                final cat = cats[idx];
                 final selected = cat == _selectedCat;
                 return ChoiceChip(
                   label: Text(cat),

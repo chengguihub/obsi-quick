@@ -8,7 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../theme/app_themes.dart';
 
-const String kAppVersion = '1.1.0';
+const String kAppVersion = '1.2.0';
 const String kGithubRepo = 'chengguihub/obsi-quick';
 
 class UpdateInfo {

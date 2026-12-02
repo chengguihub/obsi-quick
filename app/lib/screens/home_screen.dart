@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../models/note.dart';
 import '../services/api_service.dart';
 import '../services/storage_service.dart';
@@ -35,7 +36,9 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   List<NoteCard> _allNotes = [];
   GraphData _graphData = const GraphData(nodes: [], edges: []);
-  late String _scope;
+  late String _selectedFolder;
+  late List<String> _bottomBarItems;
+  late bool _showQuickAdd;
   int _currentIndex = 0;
   bool _showStarPlanet = false;
   bool _syncing = false;
@@ -50,7 +53,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _scope = widget.storage.scope;
+    _selectedFolder = widget.storage.selectedFolder;
+    _bottomBarItems = widget.storage.bottomBarItems;
+    _showQuickAdd = widget.storage.showQuickAddButton;
     _lastSync = widget.storage.lastSync;
     _allNotes = widget.storage.loadCachedNotes();
     _graphData = GraphData.fromNotes(_allNotes);
@@ -105,26 +110,28 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  List<NoteCard> get _deckCards {
-    if (_scope == 'featured') {
-      final featured = _allNotes.where((n) => n.isFeatured).toList();
-      if (featured.isNotEmpty) {
-        const rank = {
-          '1_我的观点与原则': 0,
-          '2_现成话与好比喻': 1,
-          '0_收件箱': 2,
-          '根目录': 3,
-        };
-        featured.sort((a, b) {
-          final ra = rank[a.folder] ?? 9;
-          final rb = rank[b.folder] ?? 9;
-          if (ra != rb) return ra.compareTo(rb);
-          return b.updated.compareTo(a.updated);
-        });
-        return featured;
-      }
+  Map<String, int> get _folderCounts {
+    final counts = <String, int>{};
+    for (final n in _allNotes) {
+      counts[n.folder] = (counts[n.folder] ?? 0) + 1;
     }
-    return _allNotes;
+    return counts;
+  }
+
+  List<String> get _availableFolders {
+    final counts = _folderCounts;
+    final list = counts.keys.toList()
+      ..sort((a, b) => (counts[b] ?? 0).compareTo(counts[a] ?? 0));
+    return list;
+  }
+
+  List<NoteCard> get _deckCards {
+    if (_selectedFolder == '全部') {
+      return _allNotes;
+    }
+    final filtered =
+        _allNotes.where((n) => n.folder == _selectedFolder).toList();
+    return filtered.isNotEmpty ? filtered : _allNotes;
   }
 
   Future<void> _silentSync({bool manual = false}) async {
@@ -169,12 +176,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _jumpToNote(NoteCard note) {
-    final deck = _deckCards;
+    var deck = _deckCards;
     var idx = deck.indexWhere((c) => c.id == note.id);
-    if (idx < 0 && _scope != 'all') {
-      // Note belongs to non-featured folder -> switch to full vault smoothly
-      _scope = 'all';
-      widget.storage.setScope('all');
+    if (idx < 0 && _selectedFolder != '全部') {
+      _selectedFolder = '全部';
+      widget.storage.setSelectedFolder('全部');
       idx = _allNotes.indexWhere((c) => c.id == note.id);
     }
     if (idx >= 0) {
@@ -252,11 +258,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         storage: widget.storage,
         api: _api,
         theme: widget.theme,
+        availableFolders: _availableFolders,
         onCreated: (created) {
           _upsertLocalNote(created);
           _jumpToNote(created);
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('已存入收件箱：${created.title}')),
+            SnackBar(content: Text('已保存：${created.title}')),
           );
         },
       ),
@@ -283,8 +290,170 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  void _openSettings() {
-    Navigator.of(context).push(
+  void _openFoldersSheet() {
+    final counts = _folderCounts;
+    final folders = ['全部', ..._availableFolders];
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.65,
+        ),
+        decoration: BoxDecoration(
+          color: widget.theme.bg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border(top: BorderSide(color: widget.theme.hair)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 10),
+            Container(
+              width: 38,
+              height: 4,
+              decoration: BoxDecoration(
+                color: alphaColor(widget.theme.muted, 0.4),
+                borderRadius: BorderRadius.circular(99),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
+              child: Row(
+                children: [
+                  Text(
+                    '切换浏览目录',
+                    style: TextStyle(
+                      color: widget.theme.ink,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '共 ${_allNotes.length} 篇',
+                    style: TextStyle(color: widget.theme.muted, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                itemCount: folders.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                itemBuilder: (_, idx) {
+                  final f = folders[idx];
+                  final count = f == '全部' ? _allNotes.length : (counts[f] ?? 0);
+                  final selected = _selectedFolder == f ||
+                      (f == '全部' &&
+                          !counts.containsKey(_selectedFolder));
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () {
+                      widget.storage.setSelectedFolder(f);
+                      setState(() {
+                        _selectedFolder = f;
+                        _showStarPlanet = false;
+                        _currentIndex = 0;
+                      });
+                      Navigator.of(ctx).pop();
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: widget.theme.card,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: selected
+                              ? widget.theme.accent
+                              : widget.theme.hair,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 9,
+                            height: 9,
+                            decoration: BoxDecoration(
+                              color: f == '全部'
+                                  ? widget.theme.accent
+                                  : AppThemes.folderColor(f),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              f == '全部' ? '全部笔记' : f,
+                              style: TextStyle(
+                                color: selected
+                                    ? widget.theme.accent
+                                    : widget.theme.ink,
+                                fontSize: 14.5,
+                                fontWeight: selected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            '$count 篇',
+                            style: TextStyle(
+                              color: widget.theme.muted,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _jumpRandomNote() {
+    final deck = _deckCards;
+    if (deck.isEmpty) return;
+    HapticFeedback.selectionClick();
+    var nextIdx = math.Random().nextInt(deck.length);
+    if (deck.length > 1 && nextIdx == _currentIndex) {
+      nextIdx = (nextIdx + 1) % deck.length;
+    }
+    setState(() {
+      _showStarPlanet = false;
+      _currentIndex = nextIdx;
+    });
+  }
+
+  void _cycleTheme() {
+    final list = AppThemes.all;
+    final idx = list.indexWhere((t) => t.id == widget.theme.id);
+    final next = list[(idx + 1) % list.length];
+    HapticFeedback.selectionClick();
+    widget.onThemeChanged(next.id);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('已切换主题：${next.name}'),
+          duration: const Duration(milliseconds: 1100),
+        ),
+      );
+  }
+
+  Future<void> _openSettings() async {
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => SettingsScreen(
           storage: widget.storage,
@@ -292,6 +461,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           currentFontSize: widget.fontSize,
           cachedNoteCount: _allNotes.length,
           lastSyncText: _lastSync,
+          availableFolders: _availableFolders,
           onThemeChanged: widget.onThemeChanged,
           onFontSizeChanged: widget.onFontSizeChanged,
           onSaveConnection: (url, token) async {
@@ -299,9 +469,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             await widget.storage.setAppToken(token);
           },
           onManualSync: () => _silentSync(manual: true),
+          onPreferencesChanged: () {
+            if (!mounted) return;
+            setState(() {
+              _bottomBarItems = widget.storage.bottomBarItems;
+              _showQuickAdd = widget.storage.showQuickAddButton;
+            });
+          },
         ),
       ),
     );
+    if (!mounted) return;
+    setState(() {
+      _bottomBarItems = widget.storage.bottomBarItems;
+      _showQuickAdd = widget.storage.showQuickAddButton;
+    });
   }
 
   @override
@@ -361,7 +543,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 ? '共 ${_graphData.nodes.length} 颗星 · 拖拽旋转 / 双指缩放'
                                 : deck.isEmpty
                                     ? '离线就绪'
-                                    : '${_scope == "featured" ? "精选" : "全库"} · ${safeIdx + 1} / ${deck.length}',
+                                    : '${_selectedFolder == "全部" ? "全部" : _selectedFolder} · ${safeIdx + 1} / ${deck.length}',
                             style: TextStyle(
                               color: theme.muted,
                               fontSize: 11.5,
@@ -423,19 +605,50 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               bottom: 12,
               child: _BottomPillBar(
                 theme: theme,
-                scope: _scope,
+                items: _bottomBarItems,
+                selectedFolder: _selectedFolder,
                 showStarPlanet: _showStarPlanet,
-                onSearch: _openSearch,
-                onToggleScope: () {
-                  final nextScope = _scope == 'featured' ? 'all' : 'featured';
-                  widget.storage.setScope(nextScope);
-                  setState(() {
-                    _scope = nextScope;
-                    _currentIndex = 0;
-                  });
+                showQuickAdd: _showQuickAdd,
+                syncing: _syncing,
+                onAction: (actionId) async {
+                  switch (actionId) {
+                    case 'search':
+                      _openSearch();
+                      break;
+                    case 'folders':
+                      _openFoldersSheet();
+                      break;
+                    case 'sync':
+                      if (!_api.isConfigured) {
+                        _openSettings();
+                        return;
+                      }
+                      try {
+                        await _silentSync(manual: true);
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('同步完成：共 ${_allNotes.length} 篇笔记'),
+                          ),
+                        );
+                      } catch (e) {
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('同步失败：$e')),
+                        );
+                      }
+                      break;
+                    case 'graph':
+                      setState(() => _showStarPlanet = !_showStarPlanet);
+                      break;
+                    case 'random':
+                      _jumpRandomNote();
+                      break;
+                    case 'theme':
+                      _cycleTheme();
+                      break;
+                  }
                 },
-                onToggleMode: () =>
-                    setState(() => _showStarPlanet = !_showStarPlanet),
                 onAddInbox: _openInbox,
               ),
             ),
@@ -487,22 +700,86 @@ class _SegmentedProgressBar extends StatelessWidget {
 
 class _BottomPillBar extends StatelessWidget {
   final AppThemeSpec theme;
-  final String scope;
+  final List<String> items;
+  final String selectedFolder;
   final bool showStarPlanet;
-  final VoidCallback onSearch;
-  final VoidCallback onToggleScope;
-  final VoidCallback onToggleMode;
+  final bool showQuickAdd;
+  final bool syncing;
+  final ValueChanged<String> onAction;
   final VoidCallback onAddInbox;
 
   const _BottomPillBar({
     required this.theme,
-    required this.scope,
+    required this.items,
+    required this.selectedFolder,
     required this.showStarPlanet,
-    required this.onSearch,
-    required this.onToggleScope,
-    required this.onToggleMode,
+    required this.showQuickAdd,
+    required this.syncing,
+    required this.onAction,
     required this.onAddInbox,
   });
+
+  Widget _buildItem(String id) {
+    switch (id) {
+      case 'search':
+        return _PillAction(
+          icon: Icons.search_rounded,
+          label: '搜索',
+          active: false,
+          theme: theme,
+          onTap: () => onAction(id),
+        );
+      case 'folders':
+        final folderLabel = selectedFolder == '全部'
+            ? '目录'
+            : (selectedFolder.length > 5
+                ? '${selectedFolder.substring(0, 5)}…'
+                : selectedFolder);
+        return _PillAction(
+          icon: Icons.folder_outlined,
+          label: folderLabel,
+          active: selectedFolder != '全部',
+          theme: theme,
+          onTap: () => onAction(id),
+        );
+      case 'sync':
+        return _PillAction(
+          icon: Icons.sync_rounded,
+          label: syncing ? '同步中' : '同步',
+          active: syncing,
+          theme: theme,
+          onTap: () => onAction(id),
+        );
+      case 'graph':
+        return _PillAction(
+          icon: showStarPlanet
+              ? Icons.style_outlined
+              : Icons.auto_awesome_outlined,
+          label: showStarPlanet ? '阅读' : '星图',
+          active: showStarPlanet,
+          theme: theme,
+          onTap: () => onAction(id),
+        );
+      case 'random':
+        return _PillAction(
+          icon: Icons.shuffle_rounded,
+          label: '漫游',
+          active: false,
+          theme: theme,
+          onTap: () => onAction(id),
+        );
+      case 'theme':
+        return _PillAction(
+          icon: Icons.palette_outlined,
+          label: '主题',
+          active: false,
+          theme: theme,
+          onTap: () => onAction(id),
+        );
+      default:
+        return const SizedBox.shrink();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -511,7 +788,7 @@ class _BottomPillBar extends StatelessWidget {
         Expanded(
           child: Container(
             height: 52,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
             decoration: BoxDecoration(
               color: alphaColor(theme.card, 0.94),
               borderRadius: BorderRadius.circular(999),
@@ -526,53 +803,31 @@ class _BottomPillBar extends StatelessWidget {
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                _PillAction(
-                  icon: Icons.search_rounded,
-                  label: '搜索',
-                  active: false,
-                  theme: theme,
-                  onTap: onSearch,
-                ),
-                _PillAction(
-                  icon: Icons.layers_outlined,
-                  label: scope == 'featured' ? '精选' : '全库',
-                  active: scope == 'all',
-                  theme: theme,
-                  onTap: onToggleScope,
-                ),
-                _PillAction(
-                  icon: showStarPlanet
-                      ? Icons.style_outlined
-                      : Icons.auto_awesome_outlined,
-                  label: showStarPlanet ? '阅读' : '星图',
-                  active: showStarPlanet,
-                  theme: theme,
-                  onTap: onToggleMode,
-                ),
-              ],
+              children: items.map(_buildItem).toList(),
             ),
           ),
         ),
-        const SizedBox(width: 10),
-        Material(
-          color: theme.accent,
-          shape: const CircleBorder(),
-          elevation: 6,
-          child: InkWell(
-            onTap: onAddInbox,
-            customBorder: const CircleBorder(),
-            child: SizedBox(
-              width: 52,
-              height: 52,
-              child: Icon(
-                Icons.add_rounded,
-                size: 28,
-                color: theme.isDark ? const Color(0xFF111111) : Colors.white,
+        if (showQuickAdd) ...[
+          const SizedBox(width: 10),
+          Material(
+            color: theme.accent,
+            shape: const CircleBorder(),
+            elevation: 6,
+            child: InkWell(
+              onTap: onAddInbox,
+              customBorder: const CircleBorder(),
+              child: SizedBox(
+                width: 52,
+                height: 52,
+                child: Icon(
+                  Icons.add_rounded,
+                  size: 28,
+                  color: theme.isDark ? const Color(0xFF111111) : Colors.white,
+                ),
               ),
             ),
           ),
-        ),
+        ],
       ],
     );
   }
@@ -600,17 +855,17 @@ class _PillAction extends StatelessWidget {
       borderRadius: BorderRadius.circular(999),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 19, color: color),
-            const SizedBox(width: 5),
+            Icon(icon, size: 18, color: color),
+            const SizedBox(width: 4),
             Text(
               label,
               style: TextStyle(
                 color: color,
-                fontSize: 13,
+                fontSize: 12.5,
                 fontWeight: active ? FontWeight.w600 : FontWeight.w500,
               ),
             ),

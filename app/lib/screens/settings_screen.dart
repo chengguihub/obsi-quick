@@ -10,10 +10,12 @@ class SettingsScreen extends StatefulWidget {
   final double currentFontSize;
   final int cachedNoteCount;
   final String? lastSyncText;
+  final List<String> availableFolders;
   final ValueChanged<String> onThemeChanged;
   final ValueChanged<double> onFontSizeChanged;
   final Future<void> Function(String baseUrl, String appToken) onSaveConnection;
   final Future<void> Function() onManualSync;
+  final VoidCallback? onPreferencesChanged;
 
   const SettingsScreen({
     super.key,
@@ -22,10 +24,12 @@ class SettingsScreen extends StatefulWidget {
     required this.currentFontSize,
     required this.cachedNoteCount,
     required this.lastSyncText,
+    this.availableFolders = const [],
     required this.onThemeChanged,
     required this.onFontSizeChanged,
     required this.onSaveConnection,
     required this.onManualSync,
+    this.onPreferencesChanged,
   });
 
   @override
@@ -35,8 +39,11 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   late final TextEditingController _urlController;
   late final TextEditingController _tokenController;
+  late final TextEditingController _inboxFolderController;
   late String _selectedThemeId;
   late double _fontSize;
+  late List<String> _bottomBarItems;
+  late bool _showQuickAdd;
   bool _obscureToken = true;
   bool _testing = false;
   bool _syncing = false;
@@ -45,19 +52,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _testSuccess = false;
   String? _updateStatus;
 
+  static const Map<String, ({String label, IconData icon})> _actionMetas = {
+    'search': (label: '搜索', icon: Icons.search_rounded),
+    'folders': (label: '目录', icon: Icons.folder_outlined),
+    'sync': (label: '同步', icon: Icons.sync_rounded),
+    'graph': (label: '3D 星图', icon: Icons.auto_awesome_outlined),
+    'random': (label: '漫游', icon: Icons.shuffle_rounded),
+    'theme': (label: '主题', icon: Icons.palette_outlined),
+  };
+
   @override
   void initState() {
     super.initState();
     _urlController = TextEditingController(text: widget.storage.baseUrl);
     _tokenController = TextEditingController(text: widget.storage.appToken);
+    _inboxFolderController =
+        TextEditingController(text: widget.storage.inboxFolder);
     _selectedThemeId = widget.currentTheme.id;
     _fontSize = widget.currentFontSize;
+    _bottomBarItems = List<String>.from(widget.storage.bottomBarItems);
+    _showQuickAdd = widget.storage.showQuickAddButton;
   }
 
   @override
   void dispose() {
     _urlController.dispose();
     _tokenController.dispose();
+    _inboxFolderController.dispose();
     super.dispose();
   }
 
@@ -166,6 +187,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _saveBottomBarItems(List<String> next) async {
+    setState(() => _bottomBarItems = next);
+    await widget.storage.setBottomBarItems(next);
+    widget.onPreferencesChanged?.call();
+  }
+
+  Future<void> _moveAction(int idx, int delta) async {
+    final target = idx + delta;
+    if (target < 0 || target >= _bottomBarItems.length) return;
+    final next = List<String>.from(_bottomBarItems);
+    final item = next.removeAt(idx);
+    next.insert(target, item);
+    await _saveBottomBarItems(next);
+  }
+
+  Future<void> _removeAction(String id) async {
+    if (_bottomBarItems.length <= 1) return;
+    final next = List<String>.from(_bottomBarItems)..remove(id);
+    await _saveBottomBarItems(next);
+  }
+
+  Future<void> _addAction(String id) async {
+    if (_bottomBarItems.contains(id)) return;
+    if (_bottomBarItems.length >= 4) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('底部快捷栏最多保留 4 个按钮，请先移除一个')),
+        );
+      return;
+    }
+    final next = List<String>.from(_bottomBarItems)..add(id);
+    await _saveBottomBarItems(next);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = AppThemes.byId(_selectedThemeId);
@@ -186,6 +242,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _urlController.text.trim(),
                 _tokenController.text.trim(),
               );
+              await widget.storage
+                  .setInboxFolder(_inboxFolderController.text.trim());
+              widget.onPreferencesChanged?.call();
               if (!context.mounted) return;
               Navigator.of(context).pop();
             },
@@ -331,73 +390,255 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 16),
           _SectionCard(
             theme: theme,
-            title: '阅读主题（7 款配色）',
+            title: '底部快捷栏与目录设置',
             children: [
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: AppThemes.all.map((spec) {
-                  final selected = spec.id == _selectedThemeId;
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: () {
-                      setState(() => _selectedThemeId = spec.id);
-                      widget.onThemeChanged(spec.id);
-                    },
-                    child: Container(
-                      width: (MediaQuery.of(context).size.width - 74) / 2,
-                      padding: const EdgeInsets.all(11),
-                      decoration: BoxDecoration(
-                        color: spec.bg,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: selected ? spec.accent : theme.hair,
-                          width: selected ? 2 : 1,
+              Text(
+                '已启用的底部按钮（1～4 个，可调整顺序）',
+                style: TextStyle(color: theme.muted, fontSize: 12.5),
+              ),
+              const SizedBox(height: 8),
+              ...List.generate(_bottomBarItems.length, (i) {
+                final id = _bottomBarItems[i];
+                final meta = _actionMetas[id] ??
+                    (label: id, icon: Icons.circle_outlined);
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: theme.surfaceSub,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(meta.icon, size: 18, color: theme.accent),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          meta.label,
+                          style: TextStyle(
+                            color: theme.ink,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 24,
-                            height: 24,
-                            decoration: BoxDecoration(
-                              color: spec.card,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: spec.accent, width: 2.5),
-                            ),
-                          ),
-                          const SizedBox(width: 9),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  spec.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: spec.ink,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                Text(
-                                  spec.subtitle,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: spec.muted,
-                                    fontSize: 10.5,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: '上移',
+                        onPressed: i == 0 ? null : () => _moveAction(i, -1),
+                        icon: Icon(
+                          Icons.arrow_upward_rounded,
+                          size: 18,
+                          color: i == 0
+                              ? alphaColor(theme.muted, 0.3)
+                              : theme.muted,
+                        ),
                       ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: '下移',
+                        onPressed: i == _bottomBarItems.length - 1
+                            ? null
+                            : () => _moveAction(i, 1),
+                        icon: Icon(
+                          Icons.arrow_downward_rounded,
+                          size: 18,
+                          color: i == _bottomBarItems.length - 1
+                              ? alphaColor(theme.muted, 0.3)
+                              : theme.muted,
+                        ),
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: '移除',
+                        onPressed: _bottomBarItems.length <= 1
+                            ? null
+                            : () => _removeAction(id),
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 18,
+                          color: _bottomBarItems.length <= 1
+                              ? alphaColor(theme.muted, 0.3)
+                              : theme.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+              if (StorageService.allBottomBarActionIds
+                  .any((id) => !_bottomBarItems.contains(id))) ...[
+                const SizedBox(height: 6),
+                Text(
+                  '点选添加更多功能到底部栏：',
+                  style: TextStyle(color: theme.muted, fontSize: 12),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: StorageService.allBottomBarActionIds
+                      .where((id) => !_bottomBarItems.contains(id))
+                      .map((id) {
+                    final meta = _actionMetas[id]!;
+                    return ActionChip(
+                      avatar: Icon(meta.icon, size: 15, color: theme.accent),
+                      label: Text(
+                        meta.label,
+                        style: TextStyle(color: theme.ink, fontSize: 12.5),
+                      ),
+                      backgroundColor: theme.surfaceSub,
+                      side: BorderSide(color: theme.hair),
+                      onPressed: () => _addAction(id),
+                    );
+                  }).toList(),
+                ),
+              ],
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '显示右下角「+」速记按钮',
+                      style: TextStyle(color: theme.ink, fontSize: 13.5),
                     ),
+                  ),
+                  Switch(
+                    value: _showQuickAdd,
+                    activeThumbColor: theme.accent,
+                    onChanged: (v) async {
+                      setState(() => _showQuickAdd = v);
+                      await widget.storage.setShowQuickAddButton(v);
+                      widget.onPreferencesChanged?.call();
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _inboxFolderController,
+                onChanged: (v) {
+                  widget.storage.setInboxFolder(v);
+                },
+                style: TextStyle(color: theme.ink, fontSize: 14),
+                decoration: InputDecoration(
+                  labelText: '默认速记保存目录',
+                  labelStyle: TextStyle(color: theme.muted, fontSize: 13),
+                  hintText: 'Inbox',
+                  hintStyle: TextStyle(color: alphaColor(theme.muted, 0.6)),
+                  filled: true,
+                  fillColor: theme.surfaceSub,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+              if (widget.availableFolders.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: widget.availableFolders
+                      .where((f) => f != '根目录')
+                      .take(8)
+                      .map((f) {
+                    return ActionChip(
+                      label: Text(
+                        f,
+                        style: TextStyle(color: theme.muted, fontSize: 11.5),
+                      ),
+                      backgroundColor: theme.surfaceSub,
+                      side: BorderSide(color: theme.hair),
+                      onPressed: () {
+                        _inboxFolderController.text = f;
+                        widget.storage.setInboxFolder(f);
+                      },
+                    );
+                  }).toList(),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 16),
+          _SectionCard(
+            theme: theme,
+            title: '阅读主题（7 款配色）',
+            children: [
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final cardWidth = (constraints.maxWidth - 10) / 2;
+                  return Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: AppThemes.all.map((spec) {
+                      final selected = spec.id == _selectedThemeId;
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () {
+                          setState(() => _selectedThemeId = spec.id);
+                          widget.onThemeChanged(spec.id);
+                        },
+                        child: Container(
+                          width: cardWidth,
+                          padding: const EdgeInsets.all(11),
+                          decoration: BoxDecoration(
+                            color: spec.bg,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: selected ? spec.accent : theme.hair,
+                              width: selected ? 2 : 1,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 24,
+                                height: 24,
+                                decoration: BoxDecoration(
+                                  color: spec.card,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: spec.accent,
+                                    width: 2.5,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 9),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      spec.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: spec.ink,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    Text(
+                                      spec.subtitle,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: spec.muted,
+                                        fontSize: 10.5,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }).toList(),
                   );
-                }).toList(),
+                },
               ),
             ],
           ),
@@ -426,7 +667,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  '卡片正文预览：把复杂的思考沉淀为可随时翻阅的知识星图。',
+                  '卡片正文预览：把复杂的思考沉淀为可随时翻阅的随身卡片。',
                   style: TextStyle(
                     color: theme.body,
                     fontSize: _fontSize,

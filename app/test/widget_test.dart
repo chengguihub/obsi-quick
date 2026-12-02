@@ -31,7 +31,7 @@ NoteCard _makeNote(String id, String title, String folder, String body) {
 void main() {
   test('extractWikilinks parses standard, alias, heading, and folder links', () {
     const sample = '''
-正文引用 [[第一原则]]、[[表达技巧|好比喻]]、[[深度工作#心流]]、[[0_收件箱/灵感记录]]。
+正文引用 [[第一原则]]、[[表达技巧|好技巧]]、[[深度工作#心流]]、[[Inbox/灵感记录]]。
 忽略图片嵌入 ![[cover.png]] 和重复 [[第一原则]]。
 ''';
     final links = extractWikilinks(sample);
@@ -51,12 +51,12 @@ void main() {
     expect(ids.length, 7);
     expect(AppThemes.byId('obsidian-own').isDark, isTrue);
     expect(AppThemes.byId('xuanzhi').isDark, isFalse);
-    expect(AppThemes.folderColor('1_我的观点与原则'), isNotNull);
+    expect(AppThemes.folderColor('Inbox'), isNotNull);
   });
 
   test('StarSphereMath builds valid 3D sphere layout and perspective projection', () {
-    final n1 = _makeNote('a.md', '第一原则', '1_我的观点与原则', '关联 [[好比喻]]');
-    final n2 = _makeNote('b.md', '好比喻', '2_现成话与好比喻', '基础内容');
+    final n1 = _makeNote('a.md', '第一原则', 'Notes', '关联 [[示例笔记]]');
+    final n2 = _makeNote('b.md', '示例笔记', 'Quotes', '基础内容');
     final graph = GraphData.fromNotes([n1, n2]);
 
     expect(graph.nodes.length, 2);
@@ -84,9 +84,9 @@ void main() {
 
   testWidgets('StarPlanetView renders 3D canvas and switches modes', (tester) async {
     final notes = [
-      _makeNote('a.md', '第一原则', '1_我的观点与原则', '关联 [[好比喻]]'),
-      _makeNote('b.md', '好比喻', '2_现成话与好比喻', '孤立节点测试'),
-      _makeNote('c.md', '未连线笔记', '0_收件箱', '没有双链'),
+      _makeNote('a.md', '第一原则', 'Notes', '关联 [[示例笔记]]'),
+      _makeNote('b.md', '示例笔记', 'Quotes', '孤立节点测试'),
+      _makeNote('c.md', '未连线笔记', 'Inbox', '没有双链'),
     ];
     final graph = GraphData.fromNotes(notes);
 
@@ -122,6 +122,25 @@ void main() {
 
     expect(find.text('快曜'), findsOneWidget);
     expect(find.text('暂无可阅读的笔记卡片'), findsOneWidget);
+    expect(find.text('搜索'), findsOneWidget);
+    expect(find.text('目录'), findsOneWidget);
+    expect(find.text('同步'), findsOneWidget);
+  });
+
+  test('StorageService persists customizable bottom bar and inbox folder', () async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = await StorageService.create();
+    expect(storage.bottomBarItems, ['search', 'folders', 'sync']);
+    expect(storage.inboxFolder, 'Inbox');
+    expect(storage.showQuickAddButton, isTrue);
+
+    await storage.setBottomBarItems(['folders', 'graph', 'theme']);
+    await storage.setInboxFolder('QuickNotes');
+    await storage.setShowQuickAddButton(false);
+
+    expect(storage.bottomBarItems, ['folders', 'graph', 'theme']);
+    expect(storage.inboxFolder, 'QuickNotes');
+    expect(storage.showQuickAddButton, isFalse);
   });
 
   test('isNewerVersion compares semantic version tags accurately', () {

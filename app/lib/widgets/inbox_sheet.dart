@@ -8,6 +8,7 @@ class InboxSheet extends StatefulWidget {
   final StorageService storage;
   final ApiService api;
   final AppThemeSpec theme;
+  final List<String> availableFolders;
   final ValueChanged<NoteCard> onCreated;
 
   const InboxSheet({
@@ -15,6 +16,7 @@ class InboxSheet extends StatefulWidget {
     required this.storage,
     required this.api,
     required this.theme,
+    this.availableFolders = const [],
     required this.onCreated,
   });
 
@@ -25,6 +27,7 @@ class InboxSheet extends StatefulWidget {
 class _InboxSheetState extends State<InboxSheet> {
   late final TextEditingController _titleController;
   late final TextEditingController _contentController;
+  late String _targetFolder;
   bool _submitting = false;
   String? _errorText;
 
@@ -35,6 +38,7 @@ class _InboxSheetState extends State<InboxSheet> {
         TextEditingController(text: widget.storage.inboxDraftTitle);
     _contentController =
         TextEditingController(text: widget.storage.inboxDraftContent);
+    _targetFolder = widget.storage.inboxFolder;
   }
 
   @override
@@ -67,6 +71,7 @@ class _InboxSheetState extends State<InboxSheet> {
       final created = await widget.api.createInbox(
         title: _titleController.text.trim(),
         content: content,
+        folder: _targetFolder,
       );
       await widget.storage.clearInboxDraft();
       if (!mounted) return;
@@ -84,6 +89,96 @@ class _InboxSheetState extends State<InboxSheet> {
         _submitting = false;
         _errorText = '发送失败，草稿已自动保留在本地：$e';
       });
+    }
+  }
+
+  Future<void> _pickFolder() async {
+    final controller = TextEditingController(text: _targetFolder);
+    final candidates = <String>{
+      _targetFolder,
+      ...widget.availableFolders.where((f) => f != '根目录'),
+    }.toList();
+
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: widget.theme.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text(
+          '选择速记保存目录',
+          style: TextStyle(
+            color: widget.theme.ink,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: controller,
+              style: TextStyle(color: widget.theme.ink, fontSize: 14),
+              decoration: InputDecoration(
+                labelText: '目录名',
+                labelStyle: TextStyle(color: widget.theme.muted, fontSize: 12.5),
+                filled: true,
+                fillColor: widget.theme.surfaceSub,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+            if (candidates.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 160),
+                child: SingleChildScrollView(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: candidates.map((f) {
+                      return ActionChip(
+                        label: Text(
+                          f,
+                          style: TextStyle(color: widget.theme.ink, fontSize: 12),
+                        ),
+                        backgroundColor: widget.theme.surfaceSub,
+                        side: BorderSide(color: widget.theme.hair),
+                        onPressed: () => Navigator.of(ctx).pop(f),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text('取消', style: TextStyle(color: widget.theme.muted)),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: widget.theme.accent,
+              foregroundColor:
+                  widget.theme.isDark ? const Color(0xFF111111) : Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (picked != null && picked.isNotEmpty && mounted) {
+      final cleaned = picked.replaceAll(RegExp(r'^/+|/+$'), '');
+      if (cleaned.isNotEmpty) {
+        setState(() => _targetFolder = cleaned);
+        await widget.storage.setInboxFolder(cleaned);
+      }
     }
   }
 
@@ -116,16 +211,49 @@ class _InboxSheetState extends State<InboxSheet> {
           Row(
             children: [
               Text(
-                '闪念速记 → 0_收件箱',
+                '闪念速记',
                 style: TextStyle(
                   color: widget.theme.ink,
                   fontSize: 16.5,
                   fontWeight: FontWeight.w700,
                 ),
               ),
+              const SizedBox(width: 8),
+              InkWell(
+                borderRadius: BorderRadius.circular(99),
+                onTap: _pickFolder,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: widget.theme.surfaceSub,
+                    borderRadius: BorderRadius.circular(99),
+                    border: Border.all(color: widget.theme.hair),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.folder_outlined,
+                          size: 13, color: widget.theme.accent),
+                      const SizedBox(width: 4),
+                      Text(
+                        _targetFolder,
+                        style: TextStyle(
+                          color: widget.theme.accent,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      Icon(Icons.expand_more_rounded,
+                          size: 14, color: widget.theme.muted),
+                    ],
+                  ),
+                ),
+              ),
               const Spacer(),
               Text(
-                '本地草稿实时保护',
+                '草稿已保护',
                 style: TextStyle(color: widget.theme.muted, fontSize: 11.5),
               ),
             ],
@@ -210,9 +338,10 @@ class _InboxSheetState extends State<InboxSheet> {
                     width: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Text(
-                    '保存到收件箱',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                : Text(
+                    '保存到 $_targetFolder',
+                    style: const TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w600),
                   ),
           ),
         ],

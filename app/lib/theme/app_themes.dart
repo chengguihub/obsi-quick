@@ -201,28 +201,23 @@ class AppThemes {
     return all.first;
   }
 
-  /// Semantic star cluster palette for 3D Star Planet folders.
-  static const Map<String, Color> _folderColors = {
-    '1_我的观点与原则': Color(0xFFE0B36B),
-    '2_现成话与好比喻': Color(0xFF6BC5A8),
-    '0_收件箱': Color(0xFF64B5F6),
-    '根目录': Color(0xFFD487E8),
-    '90_旧库归档': Color(0xFF8C929E),
-  };
-
   static const List<Color> _fallbackPalette = [
+    Color(0xFFE0B36B),
+    Color(0xFF6BC5A8),
+    Color(0xFF64B5F6),
+    Color(0xFFD487E8),
     Color(0xFFF09872),
     Color(0xFF81D4FA),
     Color(0xFFA5D6A7),
     Color(0xFFCE93D8),
     Color(0xFFFFD54F),
     Color(0xFF80CBC4),
+    Color(0xFF8C929E),
   ];
 
   static Color folderColor(String folder) {
-    final fixed = _folderColors[folder];
-    if (fixed != null) return fixed;
-    final hash = folder.codeUnits.fold<int>(0, (acc, c) => (acc * 31 + c) & 0x7fffffff);
+    final hash =
+        folder.codeUnits.fold<int>(0, (acc, c) => (acc * 31 + c) & 0x7fffffff);
     return _fallbackPalette[hash % _fallbackPalette.length];
   }
 }

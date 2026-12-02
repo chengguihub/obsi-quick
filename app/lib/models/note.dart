@@ -114,12 +114,7 @@ class NoteCard {
     required this.meta,
   });
 
-  bool get isFeatured =>
-      (folder == '1_我的观点与原则' ||
-          folder == '2_现成话与好比喻' ||
-          folder == '0_收件箱' ||
-          folder == '根目录') &&
-      !title.startsWith('00_更新日志');
+  bool get isFeatured => folder != '根目录';
 
   factory NoteCard.fromJson(Map<String, dynamic> json) {
     final rawMeta = json['meta'];

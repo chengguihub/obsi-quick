@@ -179,6 +179,7 @@ class ApiService {
   Future<NoteCard> createInbox({
     String? title,
     required String content,
+    String? folder,
   }) async {
     final resp = await _client
         .post(
@@ -190,6 +191,8 @@ class ApiService {
           body: jsonEncode({
             'title': title ?? '',
             'content': content,
+            if (folder != null && folder.trim().isNotEmpty)
+              'folder': folder.trim(),
           }),
         )
         .timeout(const Duration(seconds: 12));

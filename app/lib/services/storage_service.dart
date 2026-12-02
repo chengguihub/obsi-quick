@@ -15,6 +15,25 @@ class StorageService {
   static const String _keyInboxDraftContent = 'obsi_quick_inbox_draft_content';
   static const String _noteDraftPrefix = 'obsi_quick_note_draft_';
   static const String _keySkipUpdatePromptAt = 'obsi_quick_skip_update_prompt_at';
+  static const String _keyBottomBarItems = 'obsi_quick_bottom_bar_items';
+  static const String _keyShowQuickAdd = 'obsi_quick_show_quick_add';
+  static const String _keyInboxFolder = 'obsi_quick_inbox_folder';
+  static const String _keySelectedFolder = 'obsi_quick_selected_folder';
+
+  static const List<String> defaultBottomBarItems = [
+    'search',
+    'folders',
+    'sync',
+  ];
+
+  static const List<String> allBottomBarActionIds = [
+    'search',
+    'folders',
+    'sync',
+    'graph',
+    'random',
+    'theme',
+  ];
 
   final SharedPreferences _prefs;
 
@@ -101,4 +120,46 @@ class StorageService {
 
   Future<void> setLastUpdatePromptDismissedAt(int epochMillis) =>
       _prefs.setInt(_keySkipUpdatePromptAt, epochMillis);
+
+  List<String> get bottomBarItems {
+    final raw = _prefs.getStringList(_keyBottomBarItems);
+    if (raw == null) return List<String>.from(defaultBottomBarItems);
+    final valid =
+        raw.where((id) => allBottomBarActionIds.contains(id)).toList();
+    if (valid.isEmpty) return List<String>.from(defaultBottomBarItems);
+    return valid;
+  }
+
+  Future<void> setBottomBarItems(List<String> items) {
+    final valid =
+        items.where((id) => allBottomBarActionIds.contains(id)).toList();
+    return _prefs.setStringList(
+      _keyBottomBarItems,
+      valid.isEmpty ? defaultBottomBarItems : valid,
+    );
+  }
+
+  bool get showQuickAddButton => _prefs.getBool(_keyShowQuickAdd) ?? true;
+
+  Future<void> setShowQuickAddButton(bool value) =>
+      _prefs.setBool(_keyShowQuickAdd, value);
+
+  String get inboxFolder {
+    final raw = (_prefs.getString(_keyInboxFolder) ?? 'Inbox').trim();
+    final cleaned = raw.replaceAll(RegExp(r'^/+|/+$'), '');
+    return cleaned.isEmpty ? 'Inbox' : cleaned;
+  }
+
+  Future<void> setInboxFolder(String value) {
+    final cleaned = value.trim().replaceAll(RegExp(r'^/+|/+$'), '');
+    return _prefs.setString(
+      _keyInboxFolder,
+      cleaned.isEmpty ? 'Inbox' : cleaned,
+    );
+  }
+
+  String get selectedFolder => _prefs.getString(_keySelectedFolder) ?? '全部';
+
+  Future<void> setSelectedFolder(String value) =>
+      _prefs.setString(_keySelectedFolder, value);
 }
