@@ -39,7 +39,7 @@ jobs:
           cp pubspec.yaml analysis_options.yaml /tmp/app_backup/
           cp -r lib test /tmp/app_backup/
 
-          flutter create --platforms=android --org dev.obsidianstar --project-name obsidian_star .
+          flutter create --platforms=android --org dev.obsiquick --project-name obsi_quick .
 
           cp /tmp/app_backup/pubspec.yaml /tmp/app_backup/analysis_options.yaml .
           rm -rf lib test
@@ -67,7 +67,7 @@ jobs:
 
           text = re.sub(
               r'android:label="[^"]*"',
-              'android:label="星图笔记"',
+              'android:label="快曜"',
               text,
               count=1,
           )
@@ -103,7 +103,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: obsidian-star-android-apk
+          name: obsi-quick-android-apk
           path: app/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
 

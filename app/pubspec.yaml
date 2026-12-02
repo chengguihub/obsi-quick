@@ -1,5 +1,5 @@
-name: obsidian_star
-description: "星图笔记 · Obsidian 闪卡阅读与 3D 知识星图原生客户端"
+name: obsi_quick
+description: "快曜（ObsiQuick）· 专为手机端快速查看、搜索与速记 Obsidian 笔记而生的轻量客户端"
 publish_to: "none"
 version: 1.0.0+1
 

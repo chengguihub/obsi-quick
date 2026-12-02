@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:obsidian_star/main.dart';
-import 'package:obsidian_star/models/note.dart';
-import 'package:obsidian_star/services/storage_service.dart';
-import 'package:obsidian_star/theme/app_themes.dart';
-import 'package:obsidian_star/widgets/star_planet_view.dart';
+import 'package:obsi_quick/main.dart';
+import 'package:obsi_quick/models/note.dart';
+import 'package:obsi_quick/services/storage_service.dart';
+import 'package:obsi_quick/theme/app_themes.dart';
+import 'package:obsi_quick/widgets/star_planet_view.dart';
 
 NoteCard _makeNote(String id, String title, String folder, String body) {
   return NoteCard(
@@ -112,14 +112,14 @@ void main() {
     expect(find.text('3星 · 1线'), findsOneWidget);
   });
 
-  testWidgets('ObsidianStarApp boots cleanly with mocked storage', (tester) async {
+  testWidgets('ObsiQuickApp boots cleanly with mocked storage', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final storage = await StorageService.create();
 
-    await tester.pumpWidget(ObsidianStarApp(storage: storage));
+    await tester.pumpWidget(ObsiQuickApp(storage: storage));
     await tester.pump();
 
-    expect(find.text('星图笔记'), findsOneWidget);
+    expect(find.text('快曜'), findsOneWidget);
     expect(find.text('暂无可阅读的笔记卡片'), findsOneWidget);
   });
 }

@@ -7,19 +7,19 @@ import 'theme/app_themes.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final storage = await StorageService.create();
-  runApp(ObsidianStarApp(storage: storage));
+  runApp(ObsiQuickApp(storage: storage));
 }
 
-class ObsidianStarApp extends StatefulWidget {
+class ObsiQuickApp extends StatefulWidget {
   final StorageService storage;
 
-  const ObsidianStarApp({super.key, required this.storage});
+  const ObsiQuickApp({super.key, required this.storage});
 
   @override
-  State<ObsidianStarApp> createState() => _ObsidianStarAppState();
+  State<ObsiQuickApp> createState() => _ObsiQuickAppState();
 }
 
-class _ObsidianStarAppState extends State<ObsidianStarApp> {
+class _ObsiQuickAppState extends State<ObsiQuickApp> {
   late String _themeId;
   late double _fontSize;
 
@@ -55,7 +55,7 @@ class _ObsidianStarAppState extends State<ObsidianStarApp> {
     );
 
     return MaterialApp(
-      title: '星图笔记',
+      title: '快曜',
       debugShowCheckedModeBanner: false,
       theme: themeSpec.toThemeData(),
       home: HomeScreen(

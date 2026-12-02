@@ -4,16 +4,16 @@ import '../models/note.dart';
 import '../theme/app_themes.dart';
 
 class StorageService {
-  static const String _keyBaseUrl = 'obsidian_star_base_url';
-  static const String _keyAppToken = 'obsidian_star_app_token';
-  static const String _keyThemeId = 'obsidian_star_theme_id';
-  static const String _keyFontSize = 'obsidian_star_font_size';
-  static const String _keyScope = 'obsidian_star_scope';
-  static const String _keyNotesCache = 'obsidian_star_notes_cache_v1';
-  static const String _keyLastSync = 'obsidian_star_last_sync';
-  static const String _keyInboxDraftTitle = 'obsidian_star_inbox_draft_title';
-  static const String _keyInboxDraftContent = 'obsidian_star_inbox_draft_content';
-  static const String _noteDraftPrefix = 'obsidian_star_note_draft_';
+  static const String _keyBaseUrl = 'obsi_quick_base_url';
+  static const String _keyAppToken = 'obsi_quick_app_token';
+  static const String _keyThemeId = 'obsi_quick_theme_id';
+  static const String _keyFontSize = 'obsi_quick_font_size';
+  static const String _keyScope = 'obsi_quick_scope';
+  static const String _keyNotesCache = 'obsi_quick_notes_cache_v1';
+  static const String _keyLastSync = 'obsi_quick_last_sync';
+  static const String _keyInboxDraftTitle = 'obsi_quick_inbox_draft_title';
+  static const String _keyInboxDraftContent = 'obsi_quick_inbox_draft_content';
+  static const String _noteDraftPrefix = 'obsi_quick_note_draft_';
 
   final SharedPreferences _prefs;
 

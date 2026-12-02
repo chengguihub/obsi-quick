@@ -303,7 +303,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           Row(
                             children: [
                               Text(
-                                _showStarPlanet ? '3D 知识星图' : '星图笔记',
+                                _showStarPlanet ? '3D 星图（附属）' : '快曜',
                                 style: TextStyle(
                                   color: theme.ink,
                                   fontSize: 17,
