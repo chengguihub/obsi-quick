@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../services/storage_service.dart';
+import '../services/update_service.dart';
 import '../theme/app_themes.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -39,8 +40,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _obscureToken = true;
   bool _testing = false;
   bool _syncing = false;
+  bool _checkingUpdate = false;
   String? _testResult;
   bool _testSuccess = false;
+  String? _updateStatus;
 
   @override
   void initState() {
@@ -123,6 +126,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
     } finally {
       if (mounted) setState(() => _syncing = false);
+    }
+  }
+
+  Future<void> _checkForUpdate() async {
+    if (_checkingUpdate) return;
+    setState(() {
+      _checkingUpdate = true;
+      _updateStatus = null;
+    });
+    final theme = AppThemes.byId(_selectedThemeId);
+    final url = _urlController.text.trim();
+    final token = _tokenController.text.trim();
+    try {
+      final info = await UpdateService.checkForUpdate(
+        serverBaseUrl: url,
+        appToken: token,
+      );
+      if (!mounted) return;
+      setState(() => _checkingUpdate = false);
+      if (info == null) {
+        setState(() => _updateStatus = '当前已是最新版本（v$kAppVersion）');
+        return;
+      }
+      setState(() => _updateStatus = '发现新版本 v${info.version}');
+      await UpdateService.promptAndInstallUpdate(
+        context: context,
+        info: info,
+        theme: theme,
+        serverBaseUrl: url,
+        appToken: token,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _checkingUpdate = false;
+        _updateStatus = '检查更新失败：$e';
+      });
     }
   }
 
@@ -393,6 +433,66 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     height: 1.65,
                   ),
                 ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _SectionCard(
+            theme: theme,
+            title: '软件版本与在线更新',
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '当前版本：v$kAppVersion',
+                          style: TextStyle(
+                            color: theme.ink,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _updateStatus ?? '支持直连 GitHub 或经自建服务端中转更新',
+                          style: TextStyle(color: theme.muted, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  OutlinedButton.icon(
+                    onPressed: _checkingUpdate ? null : _checkForUpdate,
+                    icon: _checkingUpdate
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(
+                            Icons.system_update_rounded,
+                            size: 18,
+                            color: theme.accent,
+                          ),
+                    label: Text(
+                      _checkingUpdate ? '检查中…' : '检查更新',
+                      style: TextStyle(color: theme.ink, fontSize: 13.5),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(color: theme.hair),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 11,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

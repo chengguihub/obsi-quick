@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/note.dart';
 import '../services/api_service.dart';
 import '../services/storage_service.dart';
+import '../services/update_service.dart';
 import '../theme/app_themes.dart';
 import '../widgets/flashcard_view.dart';
 import '../widgets/inbox_sheet.dart';
@@ -56,6 +57,38 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
     if (_api.isConfigured) {
       _silentSync();
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkUpdateOnStartup();
+    });
+  }
+
+  Future<void> _checkUpdateOnStartup() async {
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final lastDismissed = widget.storage.lastUpdatePromptDismissedAt;
+    if (nowMs - lastDismissed < const Duration(hours: 24).inMilliseconds) {
+      return;
+    }
+    try {
+      final info = await UpdateService.checkForUpdate(
+        serverBaseUrl: widget.storage.baseUrl,
+        appToken: widget.storage.appToken,
+      );
+      if (info == null || !mounted) return;
+      await UpdateService.promptAndInstallUpdate(
+        context: context,
+        info: info,
+        theme: widget.theme,
+        serverBaseUrl: widget.storage.baseUrl,
+        appToken: widget.storage.appToken,
+        onDismissed: () {
+          widget.storage.setLastUpdatePromptDismissedAt(
+            DateTime.now().millisecondsSinceEpoch,
+          );
+        },
+      );
+    } catch (_) {
+      // Startup check stays silent on offline / network errors.
     }
   }
 

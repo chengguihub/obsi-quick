@@ -53,14 +53,17 @@ jobs:
           text = manifest.read_text(encoding="utf-8")
 
           if "android.permission.INTERNET" not in text:
-              text = text.replace(
-                  "<manifest",
-                  '<manifest',
-                  1,
-              )
               text = re.sub(
                   r"(<manifest[^>]*>)",
                   r'\1\n    <uses-permission android:name="android.permission.INTERNET"/>',
+                  text,
+                  count=1,
+              )
+
+          if "android.permission.REQUEST_INSTALL_PACKAGES" not in text:
+              text = re.sub(
+                  r"(<manifest[^>]*>)",
+                  r'\1\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>',
                   text,
                   count=1,
               )
@@ -82,6 +85,77 @@ jobs:
 
           manifest.write_text(text, encoding="utf-8")
           print(manifest.read_text(encoding="utf-8"))
+          PY
+
+      - name: Configure Android Release Signing
+        working-directory: app
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import base64
+          import os
+          from pathlib import Path
+
+          b64 = os.environ.get("ANDROID_KEYSTORE_BASE64", "").strip()
+          if not b64:
+              print("No ANDROID_KEYSTORE_BASE64 secret found; using default debug signing.")
+              raise SystemExit(0)
+
+          ks_path = Path("android/app/upload-keystore.p12")
+          ks_path.write_bytes(base64.b64decode(b64))
+
+          kp_path = Path("android/key.properties")
+          kp_path.write_text(
+              f"storePassword={os.environ['ANDROID_KEYSTORE_PASSWORD']}\n"
+              f"keyPassword={os.environ['ANDROID_KEY_PASSWORD']}\n"
+              f"keyAlias={os.environ['ANDROID_KEY_ALIAS']}\n"
+              f"storeFile=upload-keystore.p12\n",
+              encoding="utf-8",
+          )
+
+          kts = Path("android/app/build.gradle.kts")
+          if kts.exists():
+              txt = kts.read_text(encoding="utf-8")
+              imports = "import java.util.Properties\nimport java.io.FileInputStream\n\n"
+              if "java.util.Properties" not in txt:
+                  txt = imports + txt
+
+              signing_block = """    val keystorePropertiesFile = rootProject.file("key.properties")
+              val keystoreProperties = Properties()
+              if (keystorePropertiesFile.exists()) {
+                  keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+              }
+
+              signingConfigs {
+                  create("release") {
+                      if (keystorePropertiesFile.exists()) {
+                          keyAlias = keystoreProperties.getProperty("keyAlias")
+                          keyPassword = keystoreProperties.getProperty("keyPassword")
+                          storeFile = file(keystoreProperties.getProperty("storeFile"))
+                          storePassword = keystoreProperties.getProperty("storePassword")
+                      }
+                  }
+              }
+
+              buildTypes {"""
+              signing_block = "\n".join(
+                  line[10:] if line.startswith("              ") else line
+                  for line in signing_block.splitlines()
+              )
+              if 'create("release")' not in txt:
+                  txt = txt.replace("    buildTypes {", signing_block, 1)
+              txt = txt.replace(
+                  'signingConfig = signingConfigs.getByName("debug")',
+                  'signingConfig = if (keystorePropertiesFile.exists()) signingConfigs.getByName("release") else signingConfigs.getByName("debug")',
+              )
+              kts.write_text(txt, encoding="utf-8")
+              print("Configured Kotlin DSL release signing successfully.")
+          else:
+              raise SystemExit("android/app/build.gradle.kts not found")
           PY
 
       - name: Install Flutter dependencies
@@ -107,9 +181,13 @@ jobs:
           path: app/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
 
+      - name: Prepare named Release APK
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: cp app/build/app/outputs/flutter-apk/app-release.apk "app/build/app/outputs/flutter-apk/obsi-quick-${GITHUB_REF_NAME}.apk"
+
       - name: Create GitHub Release for tag
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/app/outputs/flutter-apk/app-release.apk
+          files: app/build/app/outputs/flutter-apk/obsi-quick-${{ github.ref_name }}.apk
           generate_release_notes: true

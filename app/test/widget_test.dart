@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:obsi_quick/main.dart';
 import 'package:obsi_quick/models/note.dart';
 import 'package:obsi_quick/services/storage_service.dart';
+import 'package:obsi_quick/services/update_service.dart';
 import 'package:obsi_quick/theme/app_themes.dart';
 import 'package:obsi_quick/widgets/star_planet_view.dart';
 
@@ -121,5 +122,13 @@ void main() {
 
     expect(find.text('快曜'), findsOneWidget);
     expect(find.text('暂无可阅读的笔记卡片'), findsOneWidget);
+  });
+
+  test('isNewerVersion compares semantic version tags accurately', () {
+    expect(isNewerVersion('1.1.0', '1.0.0'), isTrue);
+    expect(isNewerVersion('v1.2.0', '1.1.0'), isTrue);
+    expect(isNewerVersion('1.1.1', '1.1.0'), isTrue);
+    expect(isNewerVersion('1.1.0', '1.1.0'), isFalse);
+    expect(isNewerVersion('1.0.9', '1.1.0'), isFalse);
   });
 }

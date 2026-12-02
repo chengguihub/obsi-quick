@@ -14,6 +14,7 @@ class StorageService {
   static const String _keyInboxDraftTitle = 'obsi_quick_inbox_draft_title';
   static const String _keyInboxDraftContent = 'obsi_quick_inbox_draft_content';
   static const String _noteDraftPrefix = 'obsi_quick_note_draft_';
+  static const String _keySkipUpdatePromptAt = 'obsi_quick_skip_update_prompt_at';
 
   final SharedPreferences _prefs;
 
@@ -94,4 +95,10 @@ class StorageService {
 
   Future<void> clearNoteDraft(String path) =>
       _prefs.remove('$_noteDraftPrefix$path');
+
+  int get lastUpdatePromptDismissedAt =>
+      _prefs.getInt(_keySkipUpdatePromptAt) ?? 0;
+
+  Future<void> setLastUpdatePromptDismissedAt(int epochMillis) =>
+      _prefs.setInt(_keySkipUpdatePromptAt, epochMillis);
 }

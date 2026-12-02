@@ -1,10 +1,13 @@
 import datetime
 import hmac
+import json
 import mimetypes
 import os
 import re
 import threading
 import time
+import urllib.error
+import urllib.request
 from contextlib import asynccontextmanager
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import unquote
@@ -14,7 +17,7 @@ import yaml
 from botocore.config import Config
 from botocore.exceptions import ClientError
 from fastapi import FastAPI, HTTPException, Query, Request, Response
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 S3_ENDPOINT = os.environ.get("S3_ENDPOINT", "http://127.0.0.1:3900")
@@ -26,6 +29,7 @@ REFRESH_INTERVAL_SEC = int(os.environ.get("REFRESH_INTERVAL_SEC", "120"))
 APP_API_TOKEN = os.environ.get("APP_API_TOKEN", "").strip()
 REQUIRE_API_TOKEN = os.environ.get("REQUIRE_API_TOKEN", "false").lower() == "true"
 ALLOW_PROXY_COOKIE = os.environ.get("ALLOW_PROXY_COOKIE", "true").lower() == "true"
+UPDATE_GITHUB_REPO = os.environ.get("UPDATE_GITHUB_REPO", "chengguihub/obsi-quick").strip() or "chengguihub/obsi-quick"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, "static")
@@ -543,6 +547,102 @@ def get_asset(name: str):
         content=data,
         media_type=mime or "application/octet-stream",
         headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
+_update_cache_lock = threading.Lock()
+_update_cache: Dict[str, Any] = {"ts": 0.0, "data": None}
+
+
+def _fetch_latest_github_release() -> Dict[str, Any]:
+    now = time.time()
+    with _update_cache_lock:
+        if _update_cache["data"] is not None and (now - _update_cache["ts"]) < 300:
+            return _update_cache["data"]
+
+    api_url = f"https://api.github.com/repos/{UPDATE_GITHUB_REPO}/releases/latest"
+    req = urllib.request.Request(
+        api_url,
+        headers={
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "ObsiQuick-Server/1.0",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"GitHub Release 查询失败: HTTP {exc.code}")
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"GitHub Release 查询失败: {exc}")
+
+    tag = str(payload.get("tag_name") or "").strip()
+    version = tag.lstrip("vV")
+    apk_asset = None
+    for asset in payload.get("assets") or []:
+        name = str(asset.get("name") or "")
+        if name.lower().endswith(".apk"):
+            apk_asset = asset
+            break
+
+    if not tag or not apk_asset:
+        raise HTTPException(status_code=404, detail="未找到可用的 Android APK 发布版本")
+
+    info = {
+        "version": version,
+        "tag": tag,
+        "notes": str(payload.get("body") or "").strip(),
+        "apk_name": str(apk_asset.get("name") or f"obsi-quick-{tag}.apk"),
+        "apk_url": str(apk_asset.get("browser_download_url") or ""),
+        "size": int(apk_asset.get("size") or 0),
+    }
+    with _update_cache_lock:
+        _update_cache["ts"] = now
+        _update_cache["data"] = info
+    return info
+
+
+@app.get("/api/app-update/latest")
+def app_update_latest():
+    return _fetch_latest_github_release()
+
+
+@app.get("/api/app-update/download")
+def app_update_download():
+    info = _fetch_latest_github_release()
+    apk_url = info.get("apk_url") or ""
+    if not apk_url:
+        raise HTTPException(status_code=404, detail="APK 下载地址为空")
+
+    req = urllib.request.Request(
+        apk_url,
+        headers={"User-Agent": "ObsiQuick-Server/1.0"},
+    )
+    try:
+        upstream = urllib.request.urlopen(req, timeout=30)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"拉取 APK 失败: {exc}")
+
+    def iter_chunks():
+        try:
+            while True:
+                chunk = upstream.read(65536)
+                if not chunk:
+                    break
+                yield chunk
+        finally:
+            upstream.close()
+
+    headers = {
+        "Content-Disposition": f'attachment; filename="{info["apk_name"]}"',
+    }
+    if info.get("size"):
+        headers["Content-Length"] = str(info["size"])
+
+    return StreamingResponse(
+        iter_chunks(),
+        media_type="application/vnd.android.package-archive",
+        headers=headers,
     )
 
 
