@@ -173,11 +173,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return filtered.isNotEmpty ? filtered : base;
   }
 
-  /// 左上角标签循环：精选 → 全部 → 随机（随机档可在设置里关掉，关掉就是精选 ⇄ 全部）。
+  /// 左上角标签循环：全部 → 精选 → 随机（随机档可在设置里关掉，关掉就是全部 ⇄ 精选）。
+  /// 从默认的「全部」点第一下进「精选」，和 v1.3.1 的手感保持一致。
   void _toggleScope() {
     final order = _allowRandomScope
-        ? const <String>['featured', 'all', 'random']
-        : const <String>['featured', 'all'];
+        ? const <String>['all', 'featured', 'random']
+        : const <String>['all', 'featured'];
     final current = order.indexOf(_scope);
     final next = order[(current + 1) % order.length];
     if (next == 'random') {
@@ -955,9 +956,9 @@ class _ScopeChip extends StatelessWidget {
     final color = featured || random ? theme.accent : theme.muted;
     final icon = random ? Icons.shuffle_rounded : Icons.swap_horiz_rounded;
     final tooltip = switch (scope) {
-      'featured' => '当前只看精选池，点击切到全部笔记',
-      'random' => '当前是全库随机顺序，点击切回精选池',
-      _ => '当前看全部笔记，点击切到随机顺序',
+      'featured' => '当前只看精选池，点击切到全库随机',
+      'random' => '当前是全库随机顺序，点击切回全部笔记',
+      _ => '当前看全部笔记，点击切到精选池',
     };
     return Tooltip(
       message: tooltip,

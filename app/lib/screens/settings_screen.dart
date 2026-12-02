@@ -597,8 +597,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          '打开：点左上角标签按 精选 → 全部 → 随机 轮换，随机档会把全库顺序打乱；'
-                          '关闭：只在 精选 ⇄ 全部 之间切。',
+                          '打开：点左上角标签按 全部 → 精选 → 随机 轮换，随机档会把全库顺序打乱；'
+                          '关闭：只在 全部 ⇄ 精选 之间切。',
                           style: TextStyle(
                             color: alphaColor(theme.muted, 0.9),
                             fontSize: 11.5,

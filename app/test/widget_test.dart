@@ -176,7 +176,7 @@ void main() {
     expect(find.text('全部'), findsOneWidget);
   });
 
-  testWidgets('scope chip cycles 精选 → 全部 → 随机', (tester) async {
+  testWidgets('scope chip cycles 全部 → 精选 → 随机', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final storage = await StorageService.create();
     await tester.pumpWidget(ObsiQuickApp(storage: storage));
@@ -198,12 +198,13 @@ void main() {
     expect(find.text('随机'), findsOneWidget);
     expect(storage.scope, 'random');
 
-    // 第三下回到精选（循环闭合）
+    // 第三下回到全部（循环闭合）
     await tester.tap(find.byKey(const Key('scope-toggle')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1500));
     await tester.pumpAndSettle();
-    expect(storage.scope, 'featured');
+    expect(find.text('全部'), findsOneWidget);
+    expect(storage.scope, 'all');
   });
 
   testWidgets('random scope keeps card order stable while staying in it',
