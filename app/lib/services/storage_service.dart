@@ -34,6 +34,7 @@ class StorageService {
   static const String _keyInboxFolder = 'obsi_quick_inbox_folder';
   static const String _keySelectedFolder = 'obsi_quick_selected_folder';
   static const String _keyAllowRandomScope = 'obsi_quick_allow_random_scope';
+  static const String _keyLastNoteId = 'obsi_quick_last_note_id';
 
   /// 同步按钮已固定在首页右上角，不再占用底部快捷栏，
   /// 因此 'sync' 已从可选列表移除（旧版本已保存的 'sync' 会在读取时被自动过滤）。
@@ -186,6 +187,21 @@ class StorageService {
 
   Future<void> setAllowRandomScope(bool value) =>
       _prefs.setBool(_keyAllowRandomScope, value);
+
+  /// 上次读到的那篇笔记 id：冷启动时按它回到原位，而不是永远回第一张。
+  String? get lastNoteId {
+    final raw = _prefs.getString(_keyLastNoteId);
+    if (raw == null || raw.isEmpty) return null;
+    return raw;
+  }
+
+  Future<void> setLastNoteId(String? id) async {
+    if (id == null || id.isEmpty) {
+      await _prefs.remove(_keyLastNoteId);
+    } else {
+      await _prefs.setString(_keyLastNoteId, id);
+    }
+  }
 
   /// 精选池里那些笔记的 id（由服务端 /api/cards?scope=featured 决定，用于离线筛选）。
   List<String> get featuredIds =>

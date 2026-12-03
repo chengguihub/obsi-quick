@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../models/note.dart';
 import '../theme/app_themes.dart';
@@ -18,22 +20,46 @@ class SearchSheet extends StatefulWidget {
   State<SearchSheet> createState() => _SearchSheetState();
 }
 
+/// 一条预小写化的检索索引：全库正文只 toLowerCase 一次，之后每按一个键都只做 contains。
+class _SearchEntry {
+  final NoteCard note;
+  final String titleL;
+  final String bodyL;
+
+  _SearchEntry(this.note)
+      : titleL = note.title.toLowerCase(),
+        bodyL = note.body.toLowerCase();
+}
+
 class _SearchSheetState extends State<SearchSheet> {
   final TextEditingController _controller = TextEditingController();
   String _selectedCat = '全部';
+  String _query = '';
+  Timer? _debounce;
+  List<_SearchEntry> _index = const [];
+  List<String>? _catsCache;
+
+  @override
+  void initState() {
+    super.initState();
+    _index = [for (final n in widget.allNotes) _SearchEntry(n)];
+  }
 
   List<String> get _cats {
+    final cached = _catsCache;
+    if (cached != null) return cached;
     final counts = <String, int>{};
     for (final n in widget.allNotes) {
       counts[n.folder] = (counts[n.folder] ?? 0) + 1;
     }
     final folders = counts.keys.toList()
       ..sort((a, b) => (counts[b] ?? 0).compareTo(counts[a] ?? 0));
-    return ['全部', ...folders];
+    return _catsCache = ['全部', ...folders];
   }
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -44,21 +70,20 @@ class _SearchSheetState extends State<SearchSheet> {
   }
 
   List<NoteCard> _runSearch() {
-    final q = _controller.text.trim().toLowerCase();
+    final q = _query;
     final scored = <({int score, NoteCard note})>[];
 
-    for (final n in widget.allNotes) {
+    for (final entry in _index) {
+      final n = entry.note;
       if (!_matchesCategory(n)) continue;
       if (q.isEmpty) {
         scored.add((score: 0, note: n));
         continue;
       }
-      final titleL = n.title.toLowerCase();
-      final bodyL = n.body.toLowerCase();
-      final titleHit = titleL.contains(q);
-      final bodyHit = bodyL.contains(q);
+      final titleHit = entry.titleL.contains(q);
+      final bodyHit = entry.bodyL.contains(q);
       if (!titleHit && !bodyHit) continue;
-      final score = (titleL == q ? 20 : 0) +
+      final score = (entry.titleL == q ? 20 : 0) +
           (titleHit ? 10 : 0) +
           (bodyHit ? 1 : 0);
       scored.add((score: score, note: n));
@@ -101,7 +126,15 @@ class _SearchSheetState extends State<SearchSheet> {
             child: TextField(
               controller: _controller,
               autofocus: true,
-              onChanged: (_) => setState(() {}),
+              onChanged: (v) {
+                // 输入框自身的清除按钮/文字状态要立刻刷新，真正检索延后 180ms。
+                setState(() {});
+                _debounce?.cancel();
+                _debounce = Timer(const Duration(milliseconds: 180), () {
+                  if (!mounted) return;
+                  setState(() => _query = v.trim().toLowerCase());
+                });
+              },
               style: TextStyle(color: widget.theme.ink, fontSize: 15),
               decoration: InputDecoration(
                 hintText: '搜索笔记标题或正文（本地毫秒检索）',
@@ -112,7 +145,8 @@ class _SearchSheetState extends State<SearchSheet> {
                         icon: Icon(Icons.clear_rounded, color: widget.theme.muted),
                         onPressed: () {
                           _controller.clear();
-                          setState(() {});
+                          _debounce?.cancel();
+                          setState(() => _query = '');
                         },
                       )
                     : null,

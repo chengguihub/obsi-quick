@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -44,6 +45,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   late bool _showQuickAdd;
   int _currentIndex = 0;
   int _randomSeed = 1;
+  Timer? _positionTimer;
+  String? _pendingNoteId;
   bool _showStarPlanet = false;
   bool _syncing = false;
   String? _lastSync;
@@ -70,6 +73,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _lastSync = widget.storage.lastSync;
     _allNotes = widget.storage.loadCachedNotes();
     _graphData = GraphData.fromNotes(_allNotes);
+
+    // 回到上次读到的那一篇（离线缓存已在手，直接定位）。
+    final restoreId = widget.storage.lastNoteId;
+    if (restoreId != null) {
+      final deck = _deckCards;
+      final idx = deck.indexWhere((n) => n.id == restoreId);
+      if (idx > 0) _currentIndex = idx;
+    }
 
     if (_source.isConfigured) {
       _silentSync();
@@ -114,7 +125,33 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _source.dispose();
+    // 还没落盘的阅读位置在退出前补写一次，否则「翻完立刻杀进程」会丢。
+    _positionTimer?.cancel();
+    final pending = _pendingNoteId;
+    if (pending != null && pending.isNotEmpty) {
+      widget.storage.setLastNoteId(pending);
+    }
     super.dispose();
+  }
+
+  /// 记住当前翻到的笔记（防抖 600ms，避免每翻一页都写一次磁盘）。
+  void _schedulePositionSave() {
+    final deck = _deckCards;
+    if (deck.isEmpty) return;
+    final idx = _currentIndex.clamp(0, deck.length - 1);
+    _pendingNoteId = deck[idx].id;
+    _positionTimer?.cancel();
+    _positionTimer = Timer(const Duration(milliseconds: 600), () {
+      final id = _pendingNoteId;
+      if (id != null && id.isNotEmpty) {
+        widget.storage.setLastNoteId(id);
+      }
+    });
+  }
+
+  void _onPageChanged(int idx) {
+    setState(() => _currentIndex = idx);
+    _schedulePositionSave();
   }
 
   @override
@@ -196,6 +233,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _currentIndex = 0;
       _showStarPlanet = false;
     });
+    _schedulePositionSave();
     final message = switch (next) {
       'featured' => '已切到精选：$count 篇',
       'random' => '已切到随机：$count 篇，顺序已打乱',
@@ -306,6 +344,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _showStarPlanet = false;
       _currentIndex = idx;
     });
+    _schedulePositionSave();
   }
 
   void _handleWikilinkTap(String targetTitle) {
@@ -478,6 +517,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         _showStarPlanet = false;
                         _currentIndex = 0;
                       });
+                      _schedulePositionSave();
                       Navigator.of(ctx).pop();
                     },
                     child: Container(
@@ -548,6 +588,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _showStarPlanet = false;
       _currentIndex = 0;
     });
+    _schedulePositionSave();
   }
 
   void _jumpRandomNote() {
@@ -562,6 +603,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _showStarPlanet = false;
       _currentIndex = nextIdx;
     });
+    _schedulePositionSave();
   }
 
   void _cycleTheme() {
@@ -799,8 +841,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             theme: theme,
                             fontSize: widget.fontSize,
                             assetLoader: _source.isConfigured ? _source.loadAsset : null,
-                            onPageChanged: (idx) =>
-                                setState(() => _currentIndex = idx),
+                            onPageChanged: _onPageChanged,
                             onTapWikilink: _handleWikilinkTap,
                             onEditNote: _openEditor,
                             onConfigureSource: _openSettings,

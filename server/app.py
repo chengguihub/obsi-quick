@@ -1,4 +1,5 @@
 import datetime
+import hashlib
 import hmac
 import json
 import mimetypes
@@ -201,6 +202,11 @@ def sync_from_s3(full: bool = False) -> Dict[str, int]:
         _cache["asset_by_name"] = asset_by_name
         _cache["last_sync"] = now_str
 
+    # 被删掉的笔记不再留在双链缓存里，否则常驻内存只增不减。
+    with _graph_cache_lock:
+        for stale_id in [k for k in _link_cache if k not in new_notes]:
+            _link_cache.pop(stale_id, None)
+
     return {"total_md": len(new_notes), "fetched": fetched, "assets": len(remote_assets)}
 
 
@@ -333,10 +339,41 @@ def get_cards(scope: str = Query("featured")):
     return {"total": len(picked), "cards": [card_payload(n) for n in picked]}
 
 
+_graph_cache_lock = threading.Lock()
+# 单篇的双链结果按 etag 缓存：正文没变的笔记不再重新过一遍正则。
+_link_cache: Dict[str, Dict[str, Any]] = {}
+# 整张图的最终结果按「id + etag」签名缓存，笔记没变就直接返回上次算好的。
+_graph_cache: Dict[str, Any] = {}
+
+
+def _links_for_note(note: Dict[str, Any]) -> list:
+    note_id = note["id"]
+    etag = str(note.get("etag") or "")
+    with _graph_cache_lock:
+        cached = _link_cache.get(note_id)
+        if cached is not None and cached.get("etag") == etag:
+            return cached["links"]
+    links = extract_wikilinks(note.get("body", ""))
+    with _graph_cache_lock:
+        _link_cache[note_id] = {"etag": etag, "links": links}
+    return links
+
+
+def _graph_signature(notes: list) -> str:
+    parts = sorted(f'{n["id"]}:{n.get("etag") or ""}' for n in notes)
+    return hashlib.sha1("\n".join(parts).encode("utf-8")).hexdigest()
+
+
 @app.get("/api/graph")
 def get_graph():
     with _lock:
         notes = list(_cache["notes"].values())
+
+    signature = _graph_signature(notes)
+    with _graph_cache_lock:
+        cached = _graph_cache.get("latest")
+        if cached is not None and cached.get("signature") == signature:
+            return cached["payload"]
 
     title_to_id: Dict[str, str] = {}
     title_lower_to_id: Dict[str, str] = {}
@@ -349,7 +386,7 @@ def get_graph():
     seen_edges = set()
 
     for n in notes:
-        links = extract_wikilinks(n.get("body", ""))
+        links = _links_for_note(n)
         nodes.append({
             "id": n["id"],
             "title": n["title"],
@@ -367,12 +404,15 @@ def get_graph():
                     seen_edges.add(pair)
                     edges.append({"source": src_id, "target": tgt_id})
 
-    return {
+    payload = {
         "total_nodes": len(nodes),
         "total_edges": len(edges),
         "nodes": nodes,
         "edges": edges,
     }
+    with _graph_cache_lock:
+        _graph_cache["latest"] = {"signature": signature, "payload": payload}
+    return payload
 
 
 @app.get("/api/search")

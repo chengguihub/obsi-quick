@@ -430,6 +430,60 @@ void main() {
     expect(find.text('段落 1199'), findsNothing);
   });
 
+  test('last read note id persists and clears', () async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = await StorageService.create();
+    expect(storage.lastNoteId, isNull);
+
+    await storage.setLastNoteId('b.md');
+    expect(storage.lastNoteId, 'b.md');
+
+    await storage.setLastNoteId('');
+    expect(storage.lastNoteId, isNull);
+  });
+
+  testWidgets('cold start restores the last read note', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = await StorageService.create();
+    await storage.saveCachedNotes([
+      _makeNote('a.md', '第一篇', 'Notes', '第一篇正文'),
+      _makeNote('b.md', '第二篇', 'Notes', '第二篇正文'),
+      _makeNote('c.md', '第三篇', 'Notes', '第三篇正文'),
+    ]);
+    await storage.setLastNoteId('c.md');
+
+    await tester.pumpWidget(ObsiQuickApp(storage: storage));
+    await tester.pump();
+
+    // 上次停在第三篇，冷启动就该回到第三篇，而不是永远从第一张开始。
+    expect(find.text('第三篇'), findsOneWidget);
+    expect(find.textContaining('3 / 3'), findsOneWidget);
+  });
+
+  testWidgets('search index filters by title and body after debounce',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final storage = await StorageService.create();
+    await storage.saveCachedNotes([
+      _makeNote('a.md', '苹果笔记', 'Notes', '正文里有香蕉'),
+      _makeNote('b.md', '无关标题', 'Notes', '这里提到香蕉一次'),
+      _makeNote('c.md', '另一篇', 'Notes', '完全无关内容'),
+    ]);
+
+    await tester.pumpWidget(ObsiQuickApp(storage: storage));
+    await tester.pump();
+    await tester.tap(find.text('搜索'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), '香蕉');
+    // 防抖 180ms，等它真正触发一次检索。
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('匹配 2 条'), findsOneWidget);
+    expect(find.text('另一篇'), findsNothing);
+  });
+
   testWidgets('search hit outside featured scope widens to full library',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
@@ -449,6 +503,7 @@ void main() {
     await tester.tap(find.text('搜索'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '只在全库');
+    await tester.pump(const Duration(milliseconds: 250));
     await tester.pumpAndSettle();
     await tester.tap(find.text('全库二').last);
     await tester.pumpAndSettle();

@@ -574,8 +574,25 @@ class _LazyMarkdownBodyState extends State<_LazyMarkdownBody> {
   }
 }
 
-/// 同一张图在多个卡片里出现时不重复读盘 / 重复下载，最多留 24 张。
+/// 同一张图在多个卡片里出现时不重复读盘 / 重复下载。
+/// 按字节预算而不是张数：24 张高清截图就能吃掉几十 MB，只数张数会把内存撑爆。
+const int _assetCacheBudgetBytes = 24 * 1024 * 1024;
 final Map<String, Uint8List> _assetBytesCache = <String, Uint8List>{};
+int _assetCacheBytes = 0;
+
+void _rememberAsset(String name, Uint8List bytes) {
+  final old = _assetBytesCache.remove(name);
+  if (old != null) _assetCacheBytes -= old.length;
+  _assetBytesCache[name] = bytes;
+  _assetCacheBytes += bytes.length;
+  // Map 保持插入顺序，从头部淘汰的就是最久没被命中过的。
+  while (_assetBytesCache.length > 1 &&
+      _assetCacheBytes > _assetCacheBudgetBytes) {
+    final oldestKey = _assetBytesCache.keys.first;
+    final removed = _assetBytesCache.remove(oldestKey);
+    _assetCacheBytes -= removed?.length ?? 0;
+  }
+}
 
 /// 统一图片渲染。
 ///
@@ -675,10 +692,7 @@ class _AssetImageState extends State<_AssetImage> {
     if (cached != null) return cached;
     final bytes = await widget.loader(widget.name);
     if (bytes != null && bytes.isNotEmpty) {
-      if (_assetBytesCache.length >= 24) {
-        _assetBytesCache.remove(_assetBytesCache.keys.first);
-      }
-      _assetBytesCache[widget.name] = bytes;
+      _rememberAsset(widget.name, bytes);
     }
     return bytes;
   }
