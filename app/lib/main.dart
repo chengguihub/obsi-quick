@@ -7,6 +7,7 @@ import 'theme/app_themes.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final storage = await StorageService.create();
+  await storage.initCacheDir();
   runApp(ObsiQuickApp(storage: storage));
 }
 

@@ -65,15 +65,22 @@ class StorageService {
 
   static Future<StorageService> create() async {
     final prefs = await SharedPreferences.getInstance();
-    final service = StorageService(prefs);
+    return StorageService(prefs);
+  }
+
+  /// 把笔记缓存定位到 App 私有目录。
+  ///
+  /// 必须由 `main()` 在真实运行时调用一次，不能放进 `create()`：
+  /// 单元测试跑在 FakeAsync 里，path_provider 的平台通道没有 mock，
+  /// 那个 Future 永远不返回，会把整个测试挂死。
+  Future<void> initCacheDir() async {
     try {
       final dir = await getApplicationSupportDirectory();
-      service._notesCacheFile = File('${dir.path}/notes_cache.json');
+      _notesCacheFile = File('${dir.path}/notes_cache.json');
     } catch (_) {
       // 拿不到私有目录（极端情况）就退回 SharedPreferences，功能不受影响。
-      service._notesCacheFile = null;
+      _notesCacheFile = null;
     }
-    return service;
   }
 
   String get baseUrl => _prefs.getString(_keyBaseUrl) ?? '';
