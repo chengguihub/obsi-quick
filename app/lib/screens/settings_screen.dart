@@ -19,7 +19,7 @@ class SettingsScreen extends StatefulWidget {
   final ValueChanged<double> onFontSizeChanged;
   final Future<void> Function(String baseUrl, String appToken) onSaveConnection;
   final Future<void> Function() onManualSync;
-  final Future<void> Function()? onSourceChanged;
+  final Future<void> Function({bool autoSync})? onSourceChanged;
   final VoidCallback? onPreferencesChanged;
 
   const SettingsScreen({
@@ -248,7 +248,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await _persistSourceConfig();
     await widget.storage
         .setInboxFolder(_inboxFolderController.text.trim());
-    await widget.onSourceChanged?.call();
+    // autoSync: false —— 下面马上就是我们自己那次同步，别让它先跑一遍。
+    await widget.onSourceChanged?.call(autoSync: false);
     setState(() => _syncing = true);
     try {
       await widget.onManualSync();
@@ -636,7 +637,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               if (!context.mounted) return;
               Navigator.of(context).pop();
               // 来源换了就重建数据源并重新同步，先关页面再跑，避免卡在设置页。
-              widget.onSourceChanged?.call();
+              widget.onSourceChanged?.call(autoSync: true);
             },
             child: Text(
               '完成',

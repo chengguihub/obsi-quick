@@ -218,20 +218,42 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (manual) {
         await _source.refresh();
       }
-      final cards = await _source.fetchAllCards(scope: 'all');
+      // 把上一次同步的结果给数据源做增量比对，没改过的笔记不再重读 / 重下。
+      final previous = <String, NoteCard>{
+        for (final card in _allNotes) card.path: card,
+      };
+      final cards = await _source.fetchAllCards(
+        scope: 'all',
+        previous: previous,
+      );
       var featuredIds = _featuredIds;
       try {
-        // 服务端按 FEATURED_FOLDERS 划精选池；拉失败就沿用上次结果，不影响全库同步。
-        final featured = await _source.fetchAllCards(scope: 'featured');
-        featuredIds = featured.map((c) => c.id).toList();
+        if (widget.storage.sourceKind == SourceKind.server) {
+          // 服务端按 FEATURED_FOLDERS 划精选池，只能再问一次。
+          final featured = await _source.fetchAllCards(scope: 'featured');
+          featuredIds = featured.map((c) => c.id).toList();
+        } else {
+          // 本地文件夹 / WebDAV 的精选规则是本地算的，直接从已经读到的全库里筛，
+          // 否则等于把整个库再扫一遍、云盘再下一遍，同步时间直接翻倍。
+          featuredIds = cards
+              .where(ObsidianNoteBuilder.isFeaturedNote)
+              .map((c) => c.id)
+              .toList();
+        }
         await widget.storage.setFeaturedIds(featuredIds);
       } catch (_) {
         // keep previous featured set
       }
       GraphData graph;
-      try {
-        graph = await _source.fetchGraph();
-      } catch (_) {
+      if (widget.storage.sourceKind == SourceKind.server) {
+        try {
+          graph = await _source.fetchGraph();
+        } catch (_) {
+          graph = GraphData.fromNotes(cards);
+        }
+      } else {
+        // 本地 / WebDAV 的 fetchGraph 内部就是把全库再读一遍，纯浪费；
+        // 直接用刚拿到的 cards 建图，结果完全一样。
         graph = GraphData.fromNotes(cards);
       }
 
@@ -586,7 +608,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   /// 设置页保存了新的数据源配置后，重建数据源实例；
   /// 来源真的换了就清掉旧库缓存，避免把上一个库的笔记当成新库内容。
-  Future<void> _reloadSource() async {
+  Future<void> _reloadSource({bool autoSync = true}) async {
     final next = widget.storage.buildSource();
     final changed = next.kind != _source.kind ||
         next.description != _source.description;
@@ -604,7 +626,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _selectedFolder = '全部';
       _scope = 'all';
     });
-    if (_source.isConfigured) {
+    if (autoSync && _source.isConfigured) {
       await _silentSync();
     }
   }
@@ -781,6 +803,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 setState(() => _currentIndex = idx),
                             onTapWikilink: _handleWikilinkTap,
                             onEditNote: _openEditor,
+                            onConfigureSource: _openSettings,
                           ),
                   ),
                 ),

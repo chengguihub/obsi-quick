@@ -93,6 +93,9 @@ class FlashcardView extends StatefulWidget {
   final double fontSize;
   final Future<Uint8List?> Function(String name)? assetLoader;
   final ValueChanged<int> onPageChanged;
+
+  /// 空库时显示「选择数据来源」按钮用；不传就不显示（测试里通常不传）。
+  final VoidCallback? onConfigureSource;
   final ValueChanged<String> onTapWikilink;
   final ValueChanged<NoteCard> onEditNote;
 
@@ -106,6 +109,7 @@ class FlashcardView extends StatefulWidget {
     required this.onPageChanged,
     required this.onTapWikilink,
     required this.onEditNote,
+    this.onConfigureSource,
   });
 
   @override
@@ -195,6 +199,27 @@ class _FlashcardViewState extends State<FlashcardView> {
                   height: 1.5,
                 ),
               ),
+              if (widget.onConfigureSource != null) ...[
+                const SizedBox(height: 18),
+                FilledButton.icon(
+                  onPressed: widget.onConfigureSource,
+                  icon: const Icon(Icons.folder_special_outlined, size: 18),
+                  label: const Text('选择数据来源'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: widget.theme.accent,
+                    foregroundColor: widget.theme.isDark
+                        ? const Color(0xFF111111)
+                        : Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

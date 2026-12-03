@@ -89,20 +89,39 @@ class WebDavSource implements NoteSource {
   }
 
   @override
-  Future<List<NoteCard>> fetchAllCards({String scope = 'all'}) async {
+  Future<List<NoteCard>> fetchAllCards({
+    String scope = 'all',
+    Map<String, NoteCard> previous = const {},
+  }) async {
     if (!isConfigured) {
       throw const SourceException('还没有填写 WebDAV 地址');
     }
     final mdFiles = <_DavEntry>[];
     await _walk('', mdFiles, 0);
 
+    // 先按 etag 分流：没改过的直接用上次的正文，不再下载。
+    // 这一条把「每次同步整个库重下一遍」变成「只下改过的那几篇」，
+    // 库大、网盘限速时差别是分钟级。
     final cards = <NoteCard>[];
+    final pending = <_DavEntry>[];
+    for (final entry in mdFiles) {
+      final cached = previous[entry.path];
+      if (cached != null &&
+          entry.etag.isNotEmpty &&
+          cached.etag == entry.etag &&
+          cached.body.isNotEmpty) {
+        cards.add(cached);
+      } else {
+        pending.add(entry);
+      }
+    }
+
     // 云盘对并发敏感，控制在小批并发，避免被限速或判定为爬虫。
     const batchSize = 6;
-    for (var i = 0; i < mdFiles.length; i += batchSize) {
-      final batch = mdFiles.sublist(
+    for (var i = 0; i < pending.length; i += batchSize) {
+      final batch = pending.sublist(
         i,
-        i + batchSize > mdFiles.length ? mdFiles.length : i + batchSize,
+        i + batchSize > pending.length ? pending.length : i + batchSize,
       );
       final results = await Future.wait(batch.map(_loadCard));
       for (final card in results) {

@@ -57,15 +57,25 @@ class LocalFolderSource implements NoteSource {
   }
 
   @override
-  Future<List<NoteCard>> fetchAllCards({String scope = 'all'}) async {
+  Future<List<NoteCard>> fetchAllCards({
+    String scope = 'all',
+    Map<String, NoteCard> previous = const {},
+  }) async {
     if (!isConfigured) {
       throw const SourceException('还没有选择笔记库文件夹');
     }
     final root = rootPath;
     final excluded = excludedPrefixes;
+    // 上次同步的结果按路径带进 isolate：文件大小和修改时间都没变就
+    // 直接复用上次的解析结果，不用把整库重新读一遍。
+    final known = <String, Map<String, dynamic>>{
+      for (final entry in previous.entries)
+        if (entry.value.etag.isNotEmpty && entry.value.body.isNotEmpty)
+          entry.key: entry.value.toJson(),
+    };
     final List<Map<String, dynamic>> raw;
     try {
-      raw = await Isolate.run(() => scanVaultSync(root, excluded));
+      raw = await Isolate.run(() => scanVaultSync(root, excluded, known));
     } on FileSystemException catch (e) {
       throw SourceException('读取文件夹失败：${e.osError?.message ?? e.message}');
     }
@@ -232,8 +242,9 @@ bool _isExcluded(String relPath, List<String> excluded) {
 /// 顶层函数：`Isolate.run` 只能捕获可发送的局部变量，不能带上 `this`。
 List<Map<String, dynamic>> scanVaultSync(
   String rootPath,
-  List<String> excludedPrefixes,
-) {
+  List<String> excludedPrefixes, [
+  Map<String, Map<String, dynamic>> knownCards = const {},
+]) {
   final root = Directory(rootPath);
   if (!root.existsSync()) {
     throw FileSystemException('笔记库文件夹不存在', rootPath);
@@ -253,11 +264,18 @@ List<Map<String, dynamic>> scanVaultSync(
     try {
       final stat = entity.statSync();
       if (stat.size == 0) continue;
+      final etag = '${stat.size}-${stat.modified.millisecondsSinceEpoch}';
+      // 大小 + 修改时间都没变，说明这篇没动过，上次解析好的结果直接拿来用。
+      final cached = knownCards[relPath];
+      if (cached != null && cached['etag'] == etag) {
+        result.add(cached);
+        continue;
+      }
       final rawText = entity.readAsStringSync();
       final note = ObsidianNoteBuilder.build(
         path: relPath,
         rawText: rawText,
-        etag: '${stat.size}-${stat.modified.millisecondsSinceEpoch}',
+        etag: etag,
         modified: stat.modified,
       );
       result.add(note.toJson());

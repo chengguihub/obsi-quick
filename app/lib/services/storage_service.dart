@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
+
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/note.dart';
 import '../theme/app_themes.dart';
@@ -54,9 +57,23 @@ class StorageService {
 
   StorageService(this._prefs);
 
+  /// 笔记缓存落盘位置。放在 App 私有目录里，不再塞进 SharedPreferences：
+  /// 一个几千篇的库光正文就有好几 MB，而 Android 的 SharedPreferences 是
+  /// 启动时整个 XML 读进内存、每次写入整文件重写，库一大就会拖慢启动和同步。
+  File? _notesCacheFile;
+  List<NoteCard>? _notesMemCache;
+
   static Future<StorageService> create() async {
     final prefs = await SharedPreferences.getInstance();
-    return StorageService(prefs);
+    final service = StorageService(prefs);
+    try {
+      final dir = await getApplicationSupportDirectory();
+      service._notesCacheFile = File('${dir.path}/notes_cache.json');
+    } catch (_) {
+      // 拿不到私有目录（极端情况）就退回 SharedPreferences，功能不受影响。
+      service._notesCacheFile = null;
+    }
+    return service;
   }
 
   String get baseUrl => _prefs.getString(_keyBaseUrl) ?? '';
@@ -110,6 +127,15 @@ class StorageService {
 
   /// 切换数据源时清掉旧缓存，避免把上一个库的笔记当成新库的内容展示。
   Future<void> clearNotesCache() async {
+    _notesMemCache = null;
+    final file = _notesCacheFile;
+    if (file != null) {
+      try {
+        if (await file.exists()) await file.delete();
+      } catch (_) {
+        // 删不掉也不该拦住切换来源，下次同步会直接覆盖。
+      }
+    }
     await _prefs.remove(_keyNotesCache);
     await _prefs.remove(_keyFeaturedIds);
     await _prefs.remove(_keyLastSync);
@@ -165,8 +191,45 @@ class StorageService {
       _prefs.setString(_keyLastSync, value);
 
   List<NoteCard> loadCachedNotes() {
-    final raw = _prefs.getString(_keyNotesCache);
-    if (raw == null || raw.isEmpty) return [];
+    final memo = _notesMemCache;
+    if (memo != null) return memo;
+
+    final file = _notesCacheFile;
+    if (file != null && file.existsSync()) {
+      try {
+        final raw = file.readAsStringSync();
+        final parsed = _decodeNotes(raw);
+        if (parsed != null) {
+          _notesMemCache = parsed;
+          return parsed;
+        }
+      } catch (_) {
+        // 缓存文件损坏就当没有，下面走老格式或空列表，不影响启动。
+      }
+    }
+
+    // 老版本把整库塞在 SharedPreferences 里，读到就顺手迁到文件并清掉旧键。
+    final legacy = _prefs.getString(_keyNotesCache);
+    if (legacy != null && legacy.isNotEmpty) {
+      final parsed = _decodeNotes(legacy);
+      if (parsed != null) {
+        _notesMemCache = parsed;
+        if (file != null) {
+          try {
+            file.writeAsStringSync(legacy, flush: true);
+            _prefs.remove(_keyNotesCache);
+          } catch (_) {
+            // 迁移失败就继续用旧键，下次启动再试。
+          }
+        }
+        return parsed;
+      }
+    }
+    return const <NoteCard>[];
+  }
+
+  List<NoteCard>? _decodeNotes(String raw) {
+    if (raw.isEmpty) return null;
     try {
       final decoded = jsonDecode(raw);
       if (decoded is List) {
@@ -176,14 +239,32 @@ class StorageService {
             .toList();
       }
     } catch (_) {
-      return [];
+      return null;
     }
-    return [];
+    return null;
   }
 
   Future<void> saveCachedNotes(List<NoteCard> notes) async {
-    final encoded = jsonEncode(notes.map((e) => e.toJson()).toList());
-    await _prefs.setString(_keyNotesCache, encoded);
+    _notesMemCache = notes;
+    final file = _notesCacheFile;
+    if (file == null) {
+      final encoded = jsonEncode(notes.map((e) => e.toJson()).toList());
+      await _prefs.setString(_keyNotesCache, encoded);
+      return;
+    }
+    // 先写临时文件再改名，写入中途被杀进程也不会留下半个 JSON。
+    final tmp = File('${file.path}.tmp');
+    try {
+      await tmp.writeAsString(
+        jsonEncode(notes.map((e) => e.toJson()).toList()),
+        flush: true,
+      );
+      await tmp.rename(file.path);
+    } catch (_) {
+      try {
+        if (await tmp.exists()) await tmp.delete();
+      } catch (_) {}
+    }
   }
 
   String get inboxDraftTitle => _prefs.getString(_keyInboxDraftTitle) ?? '';

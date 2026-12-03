@@ -69,7 +69,14 @@ abstract class NoteSource {
   Future<void> refresh();
 
   /// 拉取全库卡片；scope 为 `featured` 时只返回精选池（本地/WebDAV 由兴趣目录推算）。
-  Future<List<NoteCard>> fetchAllCards({String scope = 'all'});
+  ///
+  /// [previous] 是上一次同步的结果（按路径索引）。本地 / WebDAV 会用它跳过
+  /// 没变过的文件：tag 对得上就直接复用上次的解析结果，一次同步从「全库重读」
+  /// 变成「只读改过的那几篇」。
+  Future<List<NoteCard>> fetchAllCards({
+    String scope = 'all',
+    Map<String, NoteCard> previous = const {},
+  });
 
   /// 拉取双链关系图。拿不到时上层会退回用本地卡片推导。
   Future<GraphData> fetchGraph();

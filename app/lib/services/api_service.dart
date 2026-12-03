@@ -160,7 +160,10 @@ class ApiService implements NoteSource {
     return HealthStatus.fromJson(json);
   }
 
-  Future<List<NoteCard>> fetchAllCards({String scope = 'all'}) async {
+  Future<List<NoteCard>> fetchAllCards({
+    String scope = 'all',
+    Map<String, NoteCard> previous = const {},
+  }) async {
     final resp = await _client
         .get(_uri('/api/cards', {'scope': scope}), headers: authHeaders)
         .timeout(const Duration(seconds: 20));
